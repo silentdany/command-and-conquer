@@ -6,9 +6,10 @@
        a Lua line comment: it would comment out the closing "end". Block comments
        only. And no double hyphen in this XML comment: the game rejects the file. -->
   <Binding name="CNC_WHEEL">--[[ secure override binding ]]</Binding>
-  <Binding name="CNC_EFC">--[[ secure override binding ]]</Binding>
-  <Binding name="CNC_ATTACK">--[[ secure override binding ]]</Binding>
-  <Binding name="CNC_FC">--[[ secure override binding ]]</Binding>
-  <Binding name="CNC_DEF">--[[ secure override binding ]]</Binding>
-  <Binding name="CNC_INC">--[[ secure override binding ]]</Binding>
+  <!-- Direct keys by position on the first ring (v0.9), the same in every battleground. -->
+  <Binding name="CNC_1">--[[ secure override binding ]]</Binding>
+  <Binding name="CNC_2">--[[ secure override binding ]]</Binding>
+  <Binding name="CNC_3">--[[ secure override binding ]]</Binding>
+  <Binding name="CNC_4">--[[ secure override binding ]]</Binding>
+  <Binding name="CNC_5">--[[ secure override binding ]]</Binding>
 </Bindings>

@@ -8,7 +8,9 @@
 --   key down   -> secure snippet opens the wheel under the cursor
 --   mouse move -> reaching the icon of a sector (secure OnEnter on a small
 --                 hit frame) picks action, place, side, count
---   key up     -> secure snippet writes the macro text, the button runs it
+--   key up     -> secure snippet writes the macro text, the button runs it;
+--                 with the cursor in the red ring around the wheel, it
+--                 closes without sending anything (v0.9)
 --
 -- Add-on (insecure) code only draws: it mirrors the secure state through
 -- the button's "state" attribute and never decides what is sent.
@@ -29,26 +31,35 @@ local BUTTON_NAME = "CnCWheelButton"
 
 -- outer = wheel radius. Icons sit in the middle of the sector band. The
 -- secure hit frame is only the icon area: the cursor must reach the icon
--- to pick a sector. Centers are dead zones: on the places ring it cancels
--- (or sends the action alone for EFC and FC), on optional rings it means
+-- to pick a sector. Centers are dead zones: on the places ring it sends
+-- nothing (or the action alone for EFC and FC), on optional rings it means
 -- "send without this step".
 local RINGS = {
-  { n = 5, outer = 160, icon = 46, hit = 58 },                          -- 1 actions (pentagon)
-  { n = 6, outer = 165, icon = 44, hit = 56, center = true },           -- 2 places
-  { n = 3, outer = 150, icon = 58, hit = 74, center = true, cancel = 3 }, -- 3 side: one big sector + CANCEL
-  { n = 6, outer = 150, icon = 40, hit = 52, center = true, cancel = 5 }, -- 4 counts
-  { n = 6, outer = 150, icon = 40, hit = 52, center = true, cancel = 5 }, -- 5 counts after a side change
+  { n = 5, outer = 160, icon = 46, hit = 58 },                -- 1 actions (pentagon)
+  { n = 6, outer = 165, icon = 44, hit = 56, center = true }, -- 2 places
+  { n = 3, outer = 150, icon = 58, hit = 74, center = true }, -- 3 side: one big sector
+  { n = 6, outer = 150, icon = 40, hit = 52, center = true }, -- 4 counts
+  { n = 6, outer = 150, icon = 40, hit = 52, center = true }, -- 5 counts after a side change
 }
 W.RINGS = RINGS
 local INNER_RATIO = 0.32 -- inner radius / outer radius, baked in the textures
 local TEX_RATIO = 0.96   -- wheel diameter / texture size, baked in the textures
 local ICON_RATIO = 0.66  -- icon distance from the center / outer radius
 
+-- Cancel ring (v0.9, Dany 04/12/2026): a red ring all around the active
+-- ring, a small gap away. Released beyond its inner edge (outer + gap, and
+-- anywhere further out), the wheel closes without sending anything. Icon
+-- hit frames end well inside the wheel (at most 0.66 * outer + hit / 2), so
+-- the ring never overlaps them.
+local CANCEL_GAP = 10           -- between the wheel and the ring, wheel units
+local CANCEL_INNER_RATIO = 0.40 -- ring inner radius / texture size, baked in the texture
+local CANCEL_GROW = 1.07        -- size of the ring while the cursor is in it
+W.CANCEL_GAP = CANCEL_GAP
+
 local COLOR_IDLE = { 0.07, 0.065, 0.06, 0.78 }
 local COLOR_AIM = { 0.20, 0.19, 0.18, 0.80 }
 local COLOR_PENDING = { 0.36, 0.35, 0.33, 0.75 }
 local COLOR_HOT = { 0.60, 0.59, 0.56, 0.50 }
-local COLOR_CANCEL_HOT = { 0.70, 0.12, 0.10, 0.70 }
 local COLOR_LABEL = { 0.93, 0.93, 0.93, 1 }
 local COLOR_WHITE = { 1, 1, 1, 1 }
 -- Sides: blue = ours, red = theirs (never a word for the side).
@@ -57,7 +68,8 @@ local COLOR_SIDE = {
   theirs = { 0.90, 0.22, 0.20, 1 },
   neutral = COLOR_WHITE,
 }
-local COLOR_CANCEL = COLOR_SIDE.theirs
+local COLOR_CANCEL_IDLE = { 0.85, 0.12, 0.10, 0.30 }
+local COLOR_CANCEL_HOT = { 1.00, 0.16, 0.12, 0.95 }
 W.COLOR_SIDE = COLOR_SIDE
 
 ---------------------------------------------------------------------------
@@ -70,12 +82,12 @@ W.COLOR_SIDE = COLOR_SIDE
 --   base        path when the current ring opened
 --   selN        picked sector on ring N (for drawing), a = picked action
 --   next-<path> ring to open after picking <path> (from Data.lua)
---   result      outcome of the last release: none, sent, sent-me, undo
+--   result      outcome of the last release: none, cancel, sent, sent-me, undo
 -- Options (set out of combat): prefix, pings, dwell, exp-undo,
--- exp-me, fc-unit, undo-msg.
+-- exp-me, fc-unit, undo-msg, cancel-gap.
 
 -- Pre-click on the wheel button. `button` is "LeftButton" for the main
--- binding, or an action key ("INC", ...) for the direct bindings.
+-- binding, or "P1" to "P5" (position on the first ring) for the direct keys.
 local ON_CLICK = [[
   local root = owner:GetFrameRef("root")
   local screen = owner:GetFrameRef("screen")
@@ -163,6 +175,20 @@ local ON_CLICK = [[
   if not root:IsShown() then
     return false
   end
+  -- Released in the red ring (beyond the active ring, plus a gap): close
+  -- without sending anything, at any step.
+  local step = self:GetAttribute("step") or 1
+  local active = owner:GetFrameRef("r" .. step)
+  local cancel = false
+  local mx, my = screen:GetMousePosition()
+  local l, b, w, h = active:GetRect()
+  if mx and my and l then
+    local k = active:GetEffectiveScale() / screen:GetEffectiveScale()
+    local dx = mx * screen:GetWidth() - (l + w / 2) * k
+    local dy = my * screen:GetHeight() - (b + h / 2) * k
+    local r = ((self:GetAttribute("outer-" .. step) or 0) + (self:GetAttribute("cancel-gap") or 0)) * k
+    cancel = dx * dx + dy * dy > r * r
+  end
   root:Hide()
   self:SetAttribute("pending-ring", nil)
   self:SetAttribute("pending-idx", nil)
@@ -170,7 +196,10 @@ local ON_CLICK = [[
   local msg = self:GetAttribute("msg") or ""
   local result = "none"
   local ping
-  if msg == "" then
+  if cancel then
+    msg = ""
+    result = "cancel"
+  elseif msg == "" then
     -- Nothing picked at all, shortly after a call: "Ignore my last call".
     local recent = owner:GetFrameRef("recent")
     if path == "" and self:GetAttribute("exp-undo") and recent:IsShown() then
@@ -198,7 +227,7 @@ local ON_CLICK = [[
   self:SetAttribute("msg", msg)
   self:SetAttribute("result", result)
   self:SetAttribute("state", "closed")
-  if result == "none" then
+  if result == "none" or result == "cancel" then
     return false
   end
   local text = self:GetAttribute("prefix") .. " " .. msg
@@ -223,13 +252,7 @@ local PICK = [[
   end
   local node = self:GetFrameRef("n" .. ring .. "-" .. idx)
   local base = send:GetAttribute("base")
-  if node:GetAttribute("cancel") then
-    -- CANCEL sector of an optional ring: nothing is sent unless the
-    -- cursor moves on to another sector.
-    send:SetAttribute("path", base)
-    send:SetAttribute("sel" .. ring, idx)
-    send:SetAttribute("msg", "")
-  elseif idx == 0 then
+  if idx == 0 then
     send:SetAttribute("path", base)
     send:SetAttribute("sel" .. ring, 0)
     send:SetAttribute("msg", send:GetAttribute("m" .. base) or "")
@@ -459,7 +482,6 @@ local function makeRing(root, ringIndex)
     local bearing = math.rad((i - 1) * 360 / spec.n)
     local r = spec.outer * ICON_RATIO
     local node = makeNode(ring, ringIndex, i, spec)
-    if i == spec.cancel then node:SetAttribute("cancel", true) end
     node:SetPoint("CENTER", ring, "CENTER", math.sin(bearing) * r, math.cos(bearing) * r)
     ring.nodes[i] = node
   end
@@ -474,6 +496,15 @@ local function makeRing(root, ringIndex)
     center:SetPoint("CENTER", ring, "CENTER")
     ring.center = center
   end
+
+  -- Red cancel ring, behind the sectors: sharp inner edge, fading outward.
+  local cancel = ring:CreateTexture(nil, "BACKGROUND", nil, -1)
+  cancel:SetTexture(ns.MEDIA .. "cancel_ring")
+  ring.cancelSide = (spec.outer + CANCEL_GAP) / CANCEL_INNER_RATIO
+  cancel:SetSize(ring.cancelSide, ring.cancelSide)
+  cancel:SetPoint("CENTER")
+  setColor(cancel, COLOR_CANCEL_IDLE)
+  ring.cancel = cancel
   return ring
 end
 
@@ -517,6 +548,7 @@ function W:Build()
   send:SetAttribute("useOnKeyDown", false) -- the macro runs on key release
   send:SetAttribute("prefix", "/bg")
   send:SetAttribute("undo-msg", ns.UNDO_MSG)
+  send:SetAttribute("cancel-gap", CANCEL_GAP)
   send:Hide()
 
   local timers = {
@@ -535,8 +567,9 @@ function W:Build()
   end
 
   -- Message table, as attributes the secure snippets can read.
-  for a, action in ipairs(ns.ACTIONS) do
-    send:SetAttribute("preset-" .. action.key, a)
+  -- Direct keys click with "P1" to "P5": position on the first ring.
+  for a in ipairs(ns.ACTIONS) do
+    send:SetAttribute("preset-P" .. a, a)
   end
   local tree = ns.BuildTree()
   for path, msg in pairs(tree.msgs) do send:SetAttribute("m" .. path, msg) end
@@ -562,12 +595,6 @@ function W:Build()
       header:WrapScript(node, "OnEnter", ON_ENTER)
       header:WrapScript(node, "OnLeave", ON_LEAVE)
     end
-  end
-
-  -- Cancel sectors: red cross, always bottom left of an optional ring.
-  for r = 3, #rings do
-    local node = rings[r].nodes[RINGS[r].cancel]
-    node.icon:SetSize(34, 34)
   end
 
   -- Lights the sector the cursor points at, before it reaches the icon.
@@ -701,9 +728,14 @@ function W:Paint()
   local ring, spec = self.rings[step], RINGS[step]
   local aim = self.aim or 0
   local selected = (step > 1) and (send:GetAttribute("sel" .. step) or 0) or 0
+  local cancelHot = self.aim == -1
+  ring.cancel:SetSize(ring.cancelSide * (cancelHot and CANCEL_GROW or 1), ring.cancelSide * (cancelHot and CANCEL_GROW or 1))
+  setColor(ring.cancel, cancelHot and COLOR_CANCEL_HOT or COLOR_CANCEL_IDLE)
   for i, fill in ipairs(ring.fills) do
-    if i == selected then
-      setColor(fill, i == spec.cancel and COLOR_CANCEL_HOT or COLOR_HOT)
+    if cancelHot then
+      setColor(fill, COLOR_IDLE)
+    elseif i == selected then
+      setColor(fill, COLOR_HOT)
     elseif pendingRing == step and pendingIdx == i then
       setColor(fill, COLOR_PENDING)
     elseif i == aim then
@@ -724,14 +756,19 @@ function W:UpdateAim()
   local dx, dy = mx / scale - cx, my / scale - cy
   local aim = 0
   local inner = spec.outer * INNER_RATIO
-  if dx * dx + dy * dy > inner * inner then
+  local edge = spec.outer + CANCEL_GAP
+  if dx * dx + dy * dy > edge * edge then
+    aim = -1 -- in the red ring: releasing cancels
+  elseif dx * dx + dy * dy > inner * inner then
     local bearing = math.deg(math.atan2(dx, dy)) % 360
     aim = math.floor((bearing + 180 / spec.n) / (360 / spec.n)) % spec.n + 1
     if not (ring.used and ring.used[aim]) then aim = 0 end
   end
   if aim ~= self.aim or step ~= self.aimStep then
+    local wasCancel = self.aim == -1
     self.aim, self.aimStep = aim, step
     self:Paint()
+    if wasCancel ~= (aim == -1) then self:UpdatePreview() end
   end
 end
 
@@ -745,9 +782,8 @@ local function showNode(node, info, spec)
   end
   if info.icon then
     node.icon:SetTexture(ns.IconPath(info.icon))
-    local size = info.cancel and 34 or spec.icon
-    node.icon:SetSize(size, size)
-    setColor(node.icon, info.cancel and COLOR_CANCEL or (COLOR_SIDE[info.side] or COLOR_WHITE))
+    node.icon:SetSize(spec.icon, spec.icon)
+    setColor(node.icon, COLOR_SIDE[info.side] or COLOR_WHITE)
     node.icon:Show()
   else
     node.icon:Hide()
@@ -783,7 +819,7 @@ function W:ShowView(r, base)
   end
 end
 
-function W:ShowToast(msg, color)
+function W:ShowToast(msg, color, silent)
   local x, y = self.root:GetCenter()
   self.toast:ClearAllPoints()
   self.toast:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x or 0, (y or 0) + 40)
@@ -793,7 +829,7 @@ function W:ShowToast(msg, color)
   self.toast.left = 1.8
   self.toast:SetAlpha(1)
   self.toast:Show()
-  if SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON then
+  if not silent and SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON then
     pcall(PlaySound, SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
   end
 end
@@ -809,7 +845,9 @@ function W:Refresh()
     self.shownBase = nil
     local result = send:GetAttribute("result")
     local msg = send:GetAttribute("msg")
-    if result ~= "none" and msg and msg ~= "" then
+    if result == "cancel" then
+      self:ShowToast("Cancelled", COLOR_CANCEL_HOT, true)
+    elseif result ~= "none" and msg and msg ~= "" then
       self:ShowToast(msg)
     end
     if self.restoreLook then
@@ -839,16 +877,34 @@ function W:Refresh()
   end
 
   self:Paint()
+  self:UpdatePreview()
+end
 
+-- What will be sent, above the active ring; "Cancel" in red while the
+-- cursor is in the red ring.
+function W:UpdatePreview()
+  local send = self.send
+  if send:GetAttribute("state") == "closed" then
+    self.preview:Hide()
+    return
+  end
+  local step = send:GetAttribute("step") or 1
   local ring, spec = self.rings[step], RINGS[step]
   local x, y = ring:GetCenter()
   local msg = send:GetAttribute("msg") or ""
-  if x and msg ~= "" then
+  local cancel = self.aim == -1
+  if x and (msg ~= "" or cancel) then
     -- Ring coordinates are in the ring's own scale (/cnc scale).
     local k = ring:GetEffectiveScale() / UIParent:GetEffectiveScale()
     self.preview:ClearAllPoints()
-    self.preview:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x * k, (y + spec.outer + 10) * k)
-    self.preview.text:SetText(msg)
+    self.preview:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x * k, (y + spec.outer + CANCEL_GAP + 14) * k)
+    if cancel then
+      self.preview.text:SetText("Cancel")
+      self.preview.text:SetTextColor(COLOR_CANCEL_HOT[1], COLOR_CANCEL_HOT[2], COLOR_CANCEL_HOT[3], 1)
+    else
+      self.preview.text:SetText(msg)
+      self.preview.text:SetTextColor(1, 0.85, 0.3, 1)
+    end
     self.preview:Show()
   else
     self.preview:Hide()

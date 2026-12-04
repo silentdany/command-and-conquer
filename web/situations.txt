@@ -6,7 +6,7 @@
 #                    enemies, allies, cap (our flag is home)
 #           side   = ours | theirs | mid ;  place = FR ROOF RAMP MID GY TUN
 # expected: the wheel keys, as in the add-on (Data.lua):
-#           actions EFC ATTACK FC DEF INC, places FR ROOF RAMP MID GY TUN CAP,
+#           actions EFC ATTACK FC DEF WARN, places FR ROOF RAMP MID GY TUN CAP,
 #           FLIP = the big "other side" sector, counts 1 2 3 5 ALL.
 #           Checked by the tests: a key that no longer exists fails the build.
 # options:  target=enemy|friend|none (what you have targeted)
@@ -30,10 +30,12 @@ def-all-ramp    | enemies:6 ours RAMP| Their whole team pushes our ramp. Everyon
 attack-roof     | allies:2 theirs ROOF | Their roof is open. Send people to attack it.                                | ATTACK > ROOF            |
 attack-fr-all   | enemies:1 theirs FR| Their flag room has a single defender. Everyone attack it.                     | ATTACK > FR > ALL        | target=enemy
 attack-mid-2    | enemies:2 mid MID  | Ask 2 players to attack at mid.                                                | ATTACK > MID > 2         |
-inc-tunnel      | enemies:2 ours TUN | Enemies are coming into our tunnel.                                            | INC > TUN                | target=enemy
-inc-tunnel-3    | enemies:3 ours TUN | 3 enemies are coming into our tunnel.                                          | INC > TUN > 3            | target=enemy
-inc-fr-1        | enemies:1 ours FR  | One enemy sneaks into our flag room.                                           | INC > FR > 1             |
-inc-gy-5        | enemies:5 ours GY  | 5 enemies come round our graveyard side.                                       | INC > GY > 5             |
-scout-their-ramp| enemies:3 theirs RAMP | You scout: 3 enemies wait at their ramp.                                    | INC > RAMP > FLIP > 3    |
-scout-their-fr  | enemies:2 theirs FR| You scout: enemies in their flag room.                                         | INC > FR > FLIP          |
-inc-mid-all     | enemies:10 mid MID | All their team is at mid.                                                      | INC > MID > ALL          |
+inc-tunnel      | enemies:2 ours TUN | Enemies are coming into our tunnel.                                            | WARN > TUN                | target=enemy
+inc-tunnel-3    | enemies:3 ours TUN | 3 enemies are coming into our tunnel.                                          | WARN > TUN > 3            | target=enemy
+inc-fr-1        | enemies:1 ours FR  | One enemy sneaks into our flag room.                                           | WARN > FR > 1             |
+inc-gy-5        | enemies:5 ours GY  | 5 enemies come round our graveyard side.                                       | WARN > GY > 5             |
+scout-their-ramp| enemies:3 theirs RAMP | You scout: 3 enemies wait at their ramp.                                    | WARN > RAMP > FLIP > 3    |
+scout-their-fr  | enemies:2 theirs FR| You scout: enemies in their flag room.                                         | WARN > FR > FLIP          |
+inc-mid-all     | enemies:10 mid MID | All their team is at mid.                                                      | WARN > MID > ALL          |
+efc-our-fr      | efc ours FR        | Their flag carrier is still in our flag room. Say where he is.                 | EFC > FR                 |
+efc-their-fr    | efc theirs FR      | Their flag carrier waits in their flag room for their flag to come home.       | EFC > FR > FLIP          |

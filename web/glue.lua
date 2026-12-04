@@ -12,7 +12,7 @@ end
 Emu = run("lua/tools/sim/wowemu.lua")
 Emu.bindings = {
   CNC_WHEEL = { "TAB", "SPACE" },
-  CNC_EFC = { "1" }, CNC_ATTACK = { "2" }, CNC_FC = { "3" }, CNC_DEF = { "4" }, CNC_INC = { "5" },
+  CNC_1 = { "1" }, CNC_2 = { "2" }, CNC_3 = { "3" }, CNC_4 = { "4" }, CNC_5 = { "5" },
 }
 Emu.units.target = nil
 
@@ -94,7 +94,7 @@ end
 
 function CNC_MESSAGE(path) return tree.msgs[path] or "" end
 
--- "5-6-4" -> "INC > TUN > 3" (the keys shown on the wheel).
+-- "5-6-4" -> "WARN > TUN > 3" (the keys shown on the wheel).
 function CNC_KEYS(path)
   local keys, base = {}, ""
   for idx in path:gmatch("%d+") do

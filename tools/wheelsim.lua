@@ -18,7 +18,7 @@ local loadIn = (setfenv and loadstring) and function(src, name) return assert(lo
   or function(src, name) return assert(load(src, name)) end
 
 local Emu = loadIn(read(ROOT .. "/tools/sim/wowemu.lua"), "@wowemu.lua")()
-Emu.bindings = { CNC_WHEEL = { "TAB" }, CNC_INC = { "SHIFT-TAB" }, CNC_EFC = { "CTRL-TAB" } }
+Emu.bindings = { CNC_WHEEL = { "TAB" }, CNC_5 = { "SHIFT-TAB" }, CNC_1 = { "CTRL-TAB" } }
 Emu.units.target = { name = "Gruk", friendly = false }
 
 local ns = Emu.loadAddon("CommandAndConquer", ROOT .. "/CommandAndConquer", read)
@@ -64,6 +64,7 @@ local function release(k) key(k or "TAB", false) end
 -- center), releases. Returns the chat message sent (or nil).
 local function call(...)
   local before = #Emu.macros
+  Emu.mouse(Emu.W / 2, Emu.H / 2) -- away from the edges (see 22)
   open()
   for _, step in ipairs({ ... }) do
     local ring = W.rings[step[1]]
@@ -74,6 +75,34 @@ local function call(...)
   return lastChat()
 end
 local function wait(s) Emu.wait(s) end
+
+-- Moves the cursor dist wheel units from the active ring's center, along
+-- the bearing (degrees clockwise from the top). With dist beyond the
+-- ring's outer radius plus the gap, the cursor is in the red cancel ring.
+local function toRing(dist, bearing)
+  local ring = W.rings[send:GetAttribute("step") or 1]
+  local x, y = Emu.centerOf(ring)
+  local k = ring:GetEffectiveScale()
+  local a = math.rad(bearing or 90)
+  Emu.mouse(x + math.sin(a) * dist * k, y + math.cos(a) * dist * k)
+  frameStep()
+end
+local function cancelDist()
+  return W.RINGS[send:GetAttribute("step") or 1].outer + W.CANCEL_GAP + 15
+end
+-- Same as call(), but releases with the cursor in the red ring.
+local function cancelCall(...)
+  local before = #Emu.macros
+  if select("#", ...) > 0 then Emu.mouse(Emu.W / 2, Emu.H / 2) end
+  open()
+  for _, step in ipairs({ ... }) do
+    local ring = W.rings[step[1]]
+    moveTo(step[2] == 0 and ring.center or ring.nodes[step[2]])
+  end
+  toRing(cancelDist())
+  release()
+  return #Emu.macros - before
+end
 
 -- Self-test at login: the emulated timers hide after 0.3 s.
 wait(0.5)
@@ -92,7 +121,7 @@ check(#R1.nodes == 5, "5 actions")
 open()
 local labels = {}
 for i = 1, 5 do labels[i] = R1.nodes[i].label.text end
-check(table.concat(labels, ",") == "EFC,ATTACK,FC,DEF,INC", table.concat(labels, ","))
+check(table.concat(labels, ",") == "EFC,ATTACK,FC,DEF,WARN", table.concat(labels, ","))
 local x1, y1 = Emu.centerOf(R1.nodes[1])
 local cx, cy = Emu.centerOf(R1)
 check(math.abs(x1 - cx) < 0.01 and y1 > cy, "EFC on top")
@@ -134,15 +163,23 @@ wait(1.1)
 check(call({ 1, 1 }, { 2, 3 }, { 3, 1 }) == "EFC: their flag carrier is at THEIR RAMP", lastChat())
 check(R3.nodes[1].icon.color[1] > 0.8 and R3.nodes[1].icon.color[3] < 0.3, "flip sector is red")
 wait(1.1)
-check(call({ 1, 1 }, { 2, 3 }, { 3, 3 }) == nil, "CANCEL on the side ring")
 check(call({ 1, 1 }, { 2, 4 }) == "EFC: their flag carrier is at MID", lastChat())
 check(not R3:IsShown(), "mid has no side")
+-- v0.9: the flag room, on both sides.
 wait(1.1)
--- Top sector of the EFC places ring is empty: nothing happens there.
-open(); moveTo(R1.nodes[1]); moveTo(R2.nodes[1])
-check(R2:IsShown() and send:GetAttribute("path") == "1", "empty sector ignored")
+check(call({ 1, 1 }, { 2, 1 }) == "EFC: their flag carrier is at OUR FLAG ROOM", lastChat())
+check(R2.nodes[1].label.text == "FR" and R2.nodes[1].icon.color[3] > 0.9, "EFC flag room, blue")
+wait(1.1)
+check(call({ 1, 1 }, { 2, 1 }, { 3, 1 }) == "EFC: their flag carrier is at THEIR FLAG ROOM", lastChat())
+-- The side ring has no CANCEL sector any more: only the big sector.
+Emu.mouse(Emu.W / 2, Emu.H / 2)
+open(); moveTo(R1.nodes[1]); moveTo(R2.nodes[3])
+check(R3:IsShown() and R3.nodes[1].icon:IsShown(), "big sector shown")
+check(not R3.nodes[2].icon:IsShown() and not R3.nodes[3].icon:IsShown(), "no CANCEL sector")
+moveTo(R3.nodes[3])
+check(send:GetAttribute("path") == "1-3", "empty sector ignored")
 release()
-check(lastChat() == "EFC: attack their flag carrier", lastChat())
+check(lastChat() == "EFC: their flag carrier is at OUR RAMP", lastChat())
 
 print("== 6. FC: our carrier, CAP on top")
 wait(1.1)
@@ -160,42 +197,84 @@ wait(1.1)
 check(call({ 1, 3 }, { 2, 6 }, { 3, 1 }) == "FC: escort our carrier, OUR TUNNEL", lastChat())
 Emu.units.target = { name = "Gruk", friendly = false }
 
-print("== 7. INC: home, their side, counts")
+print("== 7. WARN (ex INC): home, their side, counts")
 wait(1.1)
-check(call({ 1, 5 }, { 2, 6 }) == "INC: enemies coming at OUR TUNNEL", lastChat())
+check(call({ 1, 5 }, { 2, 6 }) == "WARN: enemies coming at OUR TUNNEL", lastChat())
 wait(1.1)
-check(call({ 1, 5 }, { 2, 6 }, { 4, 4 }) == "INC: 3 enemies coming at OUR TUNNEL", lastChat())
+check(call({ 1, 5 }, { 2, 6 }, { 4, 4 }) == "WARN: 3 enemies coming at OUR TUNNEL", lastChat())
 wait(1.1)
-check(call({ 1, 5 }, { 2, 6 }, { 4, 2 }) == "INC: 1 enemy coming at OUR TUNNEL", lastChat())
+check(call({ 1, 5 }, { 2, 6 }, { 4, 2 }) == "WARN: 1 enemy coming at OUR TUNNEL", lastChat())
 check(lastPing() == "warning@target", tostring(lastPing()))
 wait(1.1)
-check(call({ 1, 5 }, { 2, 3 }, { 4, 1 }) == "INC: enemies at THEIR RAMP", lastChat())
+check(call({ 1, 5 }, { 2, 3 }, { 4, 1 }) == "WARN: enemies at THEIR RAMP", lastChat())
 wait(1.1)
-check(call({ 1, 5 }, { 2, 3 }, { 4, 1 }, { 5, 3 }) == "INC: 2 enemies at THEIR RAMP", lastChat())
+check(call({ 1, 5 }, { 2, 3 }, { 4, 1 }, { 5, 3 }) == "WARN: 2 enemies at THEIR RAMP", lastChat())
 wait(1.1)
-check(call({ 1, 5 }, { 2, 3 }, { 4, 1 }, { 5, 1 }) == "INC: all enemies at THEIR RAMP", lastChat())
+check(call({ 1, 5 }, { 2, 3 }, { 4, 1 }, { 5, 1 }) == "WARN: all enemies at THEIR RAMP", lastChat())
 wait(1.1)
-check(call({ 1, 5 }, { 2, 4 }, { 4, 1 }) == "INC: all enemies coming at MID", lastChat())
+check(call({ 1, 5 }, { 2, 4 }, { 4, 1 }) == "WARN: all enemies coming at MID", lastChat())
 wait(1.1)
-check(call({ 1, 5 }, { 2, 2 }, { 4, 5 }) == nil, "INC CANCEL")
-check(call({ 1, 5 }, { 2, 2 }, { 4, 5 }, { 4, 6 }) == "INC: 5 enemies coming at OUR ROOF", "CANCEL then a count")
-wait(1.1)
-check(call({ 1, 5 }, { 2, 2 }, { 4, 5 }, { 4, 0 }) == "INC: enemies coming at OUR ROOF", "CANCEL then center")
+-- Bottom left of the count ring is empty since CANCEL left (v0.9).
+check(call({ 1, 5 }, { 2, 2 }, { 4, 5 }) == "WARN: enemies coming at OUR ROOF", "empty count sector ignored")
+check(not R4.nodes[5].icon:IsShown() and R4.nodes[5].big.text == "", "no CANCEL sector")
 
-print("== 8. Cancels")
+print("== 8. Nothing sent: centers, step 1")
 local count = #Emu.macros
-check(call({ 1, 4 }, { 2, 0 }) == nil, "places center = cancel")
+check(call({ 1, 4 }, { 2, 0 }) == nil, "places center of DEF sends nothing")
 check(call() == nil, "release at step 1")
 check(#Emu.macros == count, "nothing sent")
 
+print("== 8b. Red cancel ring (v0.9): release in it = nothing sent, at every step")
+reset()
+count = #Emu.macros
+local cancels = (CnCDB.report.stats.cancel or 0)
+check(cancelCall() == 0, "step 1")
+check(cancelCall({ 1, 1 }) == 0, "after EFC (center would send their carrier)")
+check(cancelCall({ 1, 3 }, { 2, 6 }) == 0, "FC > TUN, places ring")
+check(cancelCall({ 1, 3 }, { 2, 6 }, { 3, 1 }) == 0, "side ring, after the flip")
+check(cancelCall({ 1, 5 }, { 2, 3 }, { 4, 1 }, { 5, 4 }) == 0, "second count ring")
+check(cancelCall({ 1, 2 }, { 2, 2 }, { 4, 0 }) == 0, "count ring center picked, then the ring")
+drain()
+check(#Emu.macros == count and #log.ping == 0, "no message, no ping")
+check(CnCDB.report.stats.cancel == cancels + 6, "cancels counted: " .. tostring(CnCDB.report.stats.cancel))
+check(send:GetAttribute("result") == "cancel" and not W.root:IsShown(), "closed, result cancel")
+check(W.toast:IsShown() and W.toast.text.text == "Cancelled", "toast says cancelled")
+-- Every direction, every ring: just inside the gap still sends.
+for _, bearing in ipairs({ 0, 45, 135, 200, 300 }) do
+  open(); moveTo(R1.nodes[4]); moveTo(R2.nodes[2])
+  toRing(W.RINGS[4].outer + W.CANCEL_GAP - 3, bearing)
+  release()
+  check(lastChat() == "DEF: defend OUR ROOF", "inside the gap at " .. bearing .. ": " .. tostring(lastChat()))
+  reset()
+  check(cancelCall({ 1, 4 }, { 2, 2 }) == 0, "ring at " .. bearing)
+end
+-- Into the ring and back: the call is sent as usual.
+open(); moveTo(R1.nodes[2]); moveTo(R2.nodes[4])
+toRing(cancelDist(), 30)
+check(W.aim == -1, "aim says cancel")
+check(W.preview:IsShown() and W.preview.text.text == "Cancel", "preview says cancel")
+local side = R4.cancelSide
+check(math.abs(R4.cancel.width - side * 1.07) < 0.01 and R4.cancel.color[4] > 0.9, "ring grows and lights up")
+toRing(0)
+check(W.aim ~= -1 and W.preview.text.text == "ATTACK: attack MID", "back inside")
+check(math.abs(R4.cancel.width - side) < 0.01 and R4.cancel.color[4] < 0.5, "ring back to discreet")
+release()
+check(lastChat() == "ATTACK: attack MID", lastChat())
+-- Ring sizes: inner edge right outside the wheel.
+for r, ring in ipairs(W.rings) do
+  check(math.abs(ring.cancelSide * 0.40 - (W.RINGS[r].outer + W.CANCEL_GAP)) < 0.01, "ring " .. r .. " inner edge")
+end
+
 print("== 9. Direct keys")
 wait(1.1)
-open("SHIFT-TAB"); check(R2:IsShown() and not R1:IsShown(), "INC key opens the places")
+open("SHIFT-TAB"); check(R2:IsShown() and not R1:IsShown(), "key 5 (top left, WARN) opens the places")
 moveTo(R2.nodes[5]); moveTo(R4.nodes[6]); release("SHIFT-TAB")
-check(lastChat() == "INC: 5 enemies coming at OUR GRAVEYARD", lastChat())
+check(lastChat() == "WARN: 5 enemies coming at OUR GRAVEYARD", lastChat())
 wait(1.1)
 open("CTRL-TAB"); release("CTRL-TAB")
-check(lastChat() == "EFC: attack their flag carrier", "EFC key, release = their carrier")
+check(lastChat() == "EFC: attack their flag carrier", "key 1 (top, EFC), release = their carrier")
+check(BINDING_NAME_CNC_1 == "C&C: 1 top" and BINDING_NAME_CNC_5 == "C&C: 5 top left", tostring(BINDING_NAME_CNC_5))
+check(BINDING_NAME_CNC_INC == nil and BINDING_NAME_CNC_EFC == nil, "old action keys gone")
 
 print("== 10. No anti-spam: calls right after each other all go")
 wait(1.1)
@@ -222,6 +301,52 @@ for path, msg in pairs(tree.msgs) do
 end
 for path, r in pairs(tree.nexts) do check(tree.views[path] and tree.views[path].ring == r, "view " .. path) end
 print("  " .. total .. " messages")
+
+print("== 12b. Side of every call: icon colour, OUR / THEIR in the message")
+-- Dany saw a call with the wrong side (04/12/2026). Every path with a side
+-- is played for real: the picked icon must have the side's colour, and the
+-- message must say that side, and never the other one.
+local SIDE_COLOR = { ours = W.COLOR_SIDE.ours, theirs = W.COLOR_SIDE.theirs, neutral = W.COLOR_SIDE.neutral }
+local function stepsOf(path)
+  local steps, base, ring = {}, "", 1
+  for idx in path:gmatch("%d+") do
+    steps[#steps + 1] = { ring, tonumber(idx) }
+    base = (base == "") and idx or (base .. "-" .. idx)
+    ring = tree.nexts[base]
+  end
+  return steps
+end
+local played = 0
+local keys = {}
+for path in pairs(tree.msgs) do keys[#keys + 1] = path end
+table.sort(keys)
+for _, path in ipairs(keys) do
+  local info, msg = tree.paths[path], tree.msgs[path]
+  if info.side then
+    local our, their = msg:find("OUR ") ~= nil, msg:find("THEIR ") ~= nil
+    if info.side == "ours" then check(our and not their, path .. " should say OUR: " .. msg)
+    elseif info.side == "theirs" then check(their and not our, path .. " should say THEIR: " .. msg)
+    else check(not our and not their, path .. " has no side: " .. msg) end
+    -- Played: the last sector picked that shows a side is the place.
+    local steps = stepsOf(path)
+    Emu.mouse(Emu.W / 2, Emu.H / 2)
+    open()
+    local placeNode, base = nil, ""
+    for _, st in ipairs(steps) do
+      local node = W.rings[st[1]].nodes[st[2]]
+      moveTo(node)
+      if tree.views[base].nodes[st[2]].side then placeNode = node end
+      base = (base == "") and ("" .. st[2]) or (base .. "-" .. st[2])
+    end
+    local c, want = placeNode.icon.color, SIDE_COLOR[info.side]
+    check(math.abs(c[1] - want[1]) < 0.01 and math.abs(c[3] - want[3]) < 0.01, path .. " icon colour")
+    check(W.preview.text.text == msg, path .. " preview: " .. tostring(W.preview.text.text))
+    release()
+    check(lastChat() == msg, path .. " sent: " .. tostring(lastChat()))
+    played = played + 1
+  end
+end
+print("  " .. played .. " calls with a side played")
 
 print("== 13. Experimental: hover delay")
 wait(1.1)
@@ -266,7 +391,9 @@ check(slowCall({ 1, 4 }, { 2, 6 }) == "DEF: defend OUR TUNNEL", lastChat())
 wait(3.1)
 check(slowCall() == nil, "after 3 s a tap sends nothing")
 wait(1.1)
-check(slowCall({ 1, 4 }, { 2, 6 }, { 4, 5 }) == nil, "CANCEL is not a tap")
+check(slowCall({ 1, 4 }, { 2, 6 }) == "DEF: defend OUR TUNNEL", lastChat())
+wait(0.5)
+check(cancelCall() == 0 and send:GetAttribute("result") == "cancel", "release in the red ring is not a tap")
 SlashCmdList.COMMANDANDCONQUER("exp hover")
 SlashCmdList.COMMANDANDCONQUER("exp undo")
 check(send:GetAttribute("dwell") == nil and not send:GetAttribute("exp-undo"), "features off")
@@ -306,7 +433,7 @@ print("== 16. In combat: nothing blocked, everything works")
 wait(1.1)
 reset()
 Emu.setCombat(true)
-check(call({ 1, 5 }, { 2, 1 }, { 4, 3 }) == "INC: 2 enemies coming at OUR FLAG ROOM", lastChat())
+check(call({ 1, 5 }, { 2, 1 }, { 4, 3 }) == "WARN: 2 enemies coming at OUR FLAG ROOM", lastChat())
 wait(1.1)
 check(call({ 1, 1 }, { 2, 2 }, { 3, 1 }) == "EFC: their flag carrier is at THEIR ROOF", lastChat())
 SlashCmdList.COMMANDANDCONQUER("scale 1.5")
@@ -328,6 +455,9 @@ Emu.mouse(ox + 50, oy + 40); frameStep() -- ~51 degrees, before the icon: ATTACK
 check(W.aim == 2, "aim " .. tostring(W.aim))
 Emu.mouse(ox, oy + 20); frameStep()
 check(W.aim == 0, "hollow center")
+Emu.mouse(ox, oy + (W.RINGS[1].outer + W.CANCEL_GAP + 5)); frameStep()
+check(W.aim == -1, "red ring: aim -1")
+Emu.mouse(ox, oy); frameStep()
 release()
 
 print("== 19. Situations of the training page all resolve")
@@ -406,6 +536,15 @@ check(send:GetAttribute("step") == 4, "count ring open")
 check(inside(R4, W.RINGS[4]), "count ring on screen (left)")
 release()
 check(lastChat() == "DEF: defend OUR GRAVEYARD", lastChat())
+-- Shifted rings cancel too: the red ring follows the ring, not the cursor.
+reset()
+Emu.mouse(30, Emu.H / 2)
+check(cancelCall() == 0, "shifted first ring")
+Emu.mouse(30, Emu.H / 2)
+open(); Emu.mouse(Emu.centerOf(R1)); frameStep(); moveTo(R1.nodes[4]); moveTo(R2.nodes[5])
+toRing(cancelDist(), 90)
+release()
+check(send:GetAttribute("result") == "cancel", "shifted count ring")
 -- Away from the edges, nothing moves: the next ring opens right on the
 -- picked sector.
 wait(1.1)
@@ -435,7 +574,7 @@ for name, body in xml:gmatch('<Binding name="([%w_]+)"[^>]*>(.-)</Binding>') do
   check(ok, "binding " .. name .. ": " .. tostring(err))
   nb = nb + 1
 end
-check(nb >= 6, "bindings found: " .. nb)
+check(nb == 6, "bindings found: " .. nb)
 
 print("== 24. /cnc timers runs the secure timer test again")
 SlashCmdList.COMMANDANDCONQUER("timers")

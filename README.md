@@ -3,12 +3,13 @@
 Add-on WoW: Forever (interface 16001) pour lancer des calls en Warsong Gulch avec une roue radiale.
 Tout l'add-on est en anglais pour le moment.
 
-**Geste : tenir la touche, glisser, relâcher.** Version 0.8 (refonte validée par Dany le 19/11/2026) : tout tourne autour des deux porteurs, plus des ordres très simples.
+**Geste : tenir la touche, glisser, relâcher.** Version 0.9 (retours de jeu de Dany du 04/12/2026, sur la refonte 0.8 du 19/11) : tout tourne autour des deux porteurs, plus des ordres très simples.
 
 1. Tenir la touche de la roue : la roue s'ouvre sous le curseur.
-2. Étape 1, 5 cases en pentagone : **EFC** (leur porteur, en haut), **ATTACK** (haut droite), **FC** (notre porteur, bas droite), **DEF** (bas gauche), **INC** (haut gauche). Attaque à droite, défense à gauche, urgence en haut.
+2. Étape 1, 5 cases en pentagone : **EFC** (leur porteur, en haut), **ATTACK** (haut droite), **FC** (notre porteur, bas droite), **DEF** (bas gauche), **WARN** (haut gauche, ex INC). Attaque à droite, défense à gauche, urgence en haut.
 3. Étape 2, les lieux en « pyramide », même disposition partout : salle du drapeau en haut, toit en haut à droite, rampe en bas à droite, mid en bas, cimetière (GY) en bas à gauche, tunnel en haut à gauche.
 4. Relâcher : le message part en /bg (avec un ping ciblé si une cible convient).
+5. Annuler : relâcher avec le curseur dans l'**anneau rouge** autour de la roue, à n'importe quelle étape. Rien ne part (ni message, ni ping). L'anneau, discret, s'allume et grossit quand le curseur y entre.
 
 La roue s'ouvre sous le curseur, puis chaque anneau sur la case choisie ; près d'un bord de l'écran, l'anneau (le premier aussi, depuis la 0.8.2) s'ouvre décalé juste assez pour rester entier. Si une case se retrouve alors sous le curseur, elle n'est prise qu'après un vrai mouvement. Chaque décalage est noté dans le rapport (`[fit ...]`, ou `norect` si le jeu ne donne pas la position des cases).
 
@@ -16,15 +17,15 @@ La roue s'ouvre sous le curseur, puis chaque anneau sur la case choisie ; près 
 
 | Action | Relâcher après l'action | Étape 2 | Étapes optionnelles |
 |---|---|---|---|
-| EFC (leur porteur) | `EFC: attack their flag carrier` + ping | lieux en bleu (pas de salle) : `EFC: their flag carrier is at OUR RAMP` | grosse case en haut = même lieu en rouge (chez eux) ; CANCEL en bas à gauche |
-| FC (notre porteur) | `FC: escort our carrier` + ping | CAP en haut (`CAP: our flag is home, cap now`), lieux en rouge : `FC: escort our carrier, THEIR TUNNEL` | grosse case en haut = même lieu en bleu ; CANCEL |
-| DEF | — (centre = annuler) | lieux en bleu : `DEF: defend OUR FLAG ROOM` | nombre : ALL (haut), 1, 2, 3, CANCEL, 5 : `DEF: 3 defend OUR FLAG ROOM` |
+| EFC (leur porteur) | `EFC: attack their flag carrier` + ping | lieux en bleu, salle du drapeau comprise (0.9) : `EFC: their flag carrier is at OUR RAMP` | grosse case en haut = même lieu en rouge (chez eux) |
+| FC (notre porteur) | `FC: escort our carrier` + ping | CAP en haut (`CAP: our flag is home, cap now`), lieux en rouge : `FC: escort our carrier, THEIR TUNNEL` | grosse case en haut = même lieu en bleu |
+| DEF | — | lieux en bleu : `DEF: defend OUR FLAG ROOM` | nombre : ALL (haut), 1, 2, 3, 5 : `DEF: 3 defend OUR FLAG ROOM` |
 | ATTACK | — | lieux en rouge : `ATTACK: attack THEIR ROOF` | nombre : `ATTACK: everyone attack THEIR ROOF` |
-| INC | — | lieux en bleu : `INC: enemies coming at OUR TUNNEL` | case du haut = même lieu en rouge (scouting), puis nombre ; ou nombre directement : `INC: 3 enemies coming at OUR TUNNEL` |
+| WARN (ex INC) | — | lieux en bleu : `WARN: enemies coming at OUR TUNNEL` | case du haut = même lieu en rouge (scouting), puis nombre ; ou nombre directement : `WARN: 3 enemies coming at OUR TUNNEL` |
 
-Relâcher au centre d'une étape optionnelle envoie ce qui est déjà choisi ; la case **CANCEL** (croix rouge, toujours en bas à gauche) annule. Format des messages : abréviation pro en tête, phrase simple pour les novices, côté et lieu en majuscules. Carte complète : [CommandAndConquer/Data.lua](CommandAndConquer/Data.lua) (la même source sert à l'add-on, aux tests et à la page d'entraînement).
+Relâcher au centre d'une étape optionnelle envoie ce qui est déjà choisi ; seul l'anneau rouge annule (les cases CANCEL ont disparu en 0.9). Notre porteur dans notre salle du drapeau : `DEF > FR` (CAP garde sa place en haut de FC, décision du 04/12/2026). Format des messages : abréviation pro en tête, phrase simple pour les novices, côté et lieu en majuscules. Carte complète : [CommandAndConquer/Data.lua](CommandAndConquer/Data.lua) (la même source sert à l'add-on, aux tests et à la page d'entraînement).
 
-Touches directes (Échap > Raccourcis > AddOns) : « EFC only », « ATTACK only », « FC only », « DEF only », « INC only » ouvrent directement l'étape 2.
+Touches directes (Échap > Raccourcis > AddOns), par position depuis la 0.9 pour servir dans tous les BG : « C&C: 1 top » (EFC), « 2 top right » (ATTACK), « 3 bottom right » (FC), « 4 bottom left » (DEF), « 5 top left » (WARN) ouvrent directement l'étape 2. Les anciennes touches (« EFC only »…) n'existent plus : à refaire une fois.
 
 ### Mode expérimental
 
@@ -43,7 +44,7 @@ Touches directes (Échap > Raccourcis > AddOns) : « EFC only », « ATTACK only
 - **Entraînement** : une situation au hasard (croquis de la carte + consigne), la page compare le call envoyé au call attendu, mesure le temps, compte les erreurs, garde les meilleurs temps (navigateur). `N` = situation suivante.
 - **Bac à sable** : roue libre, faux chat /bg, pings affichés, interrupteurs (combat, cible, options expérimentales, « je porte le drapeau »). Les commandes `/cnc` se tapent dans le chat.
 - Touches : `Tab` ou `Espace` tenu, `1` à `5` pour les touches directes.
-- Situations : [web/situations.txt](web/situations.txt), une ligne par situation, avec le call attendu en touches de la roue (`INC > TUN > 3`). Les tests vérifient que chaque situation existe encore dans la roue.
+- Situations : [web/situations.txt](web/situations.txt), une ligne par situation, avec le call attendu en touches de la roue (`WARN > TUN > 3`). Les tests vérifient que chaque situation existe encore dans la roue.
 - Site : landing page de l'add-on (`web/landing/`) sur https://cnc.accura.dev, page d'entraînement sous `/training-ground/`. Vercel reconstruit et publie à chaque push (`vercel.json`, build en Node seul : `tools/tga2png.mjs` convertit les textures).
 - Habillage : les deux pages ressemblent à un écran de jeu Forever (score, minicarte, cadres, chat, barre d'action), tout dessiné en CSS (`web/hud/hud.css`), sur des fonds originaux floutés par zone. Sons synthétisés (`web/sound.js`), coupables. Crédits : [web/CREDITS.md](web/CREDITS.md).
 - En local : `npm ci --prefix web && node tools/build-web.mjs && python3 -m http.server -d _site`.
@@ -98,4 +99,5 @@ Ensuite :
 | 1. Un add-on peut-il écrire en /bg sur Forever ? | Fait : non en direct, oui par bouton sécurisé |
 | 2. Prototype de la roue (étapes 1 à 3) | v0.5 : 6 options par roue, SCOUT, EFC avec côté et escorteurs, étapes après la 2e optionnelles (clic droit abandonné : non fonctionnel sur Forever) |
 | 3. Premier essai en BG réel | Fait (17/11) : les calls partent dans le canal Instance |
-| 4. Refonte v0.8 (porteurs, pentagone, couleurs de côté) et page d'entraînement | Codé le 20/11, à tester en jeu |
+| 4. Refonte v0.8 (porteurs, pentagone, couleurs de côté) et page d'entraînement | Fait (20 au 22/11), testée en jeu |
+| 5. v0.9 : anneau rouge d'annulation, WARN, salle du drapeau pour EFC, touches par position | Codé le 04/12, à tester en jeu |

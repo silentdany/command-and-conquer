@@ -12,11 +12,10 @@ local PREFIX = "|cff4fa3ffCommand & Conquer|r: "
 
 BINDING_HEADER_CNC = "Command & Conquer"
 BINDING_NAME_CNC_WHEEL = "C&C: wheel"
-BINDING_NAME_CNC_EFC = "C&C: EFC only (their carrier)"
-BINDING_NAME_CNC_ATTACK = "C&C: ATTACK only"
-BINDING_NAME_CNC_FC = "C&C: FC only (our carrier)"
-BINDING_NAME_CNC_DEF = "C&C: DEF only"
-BINDING_NAME_CNC_INC = "C&C: INC only"
+-- Direct keys by position (v0.9): "C&C: 1 top" ... "C&C: 5 top left".
+for name, a in pairs(ns.DIRECT) do
+  _G["BINDING_NAME_" .. name] = "C&C: " .. ns.DIRECT_NAMES[a]
+end
 
 local function out(fmt, ...)
   local text = select("#", ...) > 0 and fmt:format(...) or fmt
@@ -135,7 +134,7 @@ ns.ApplyOptions = applyOptions
 
 local BINDINGS = { { name = "CNC_WHEEL", button = "LeftButton" } }
 for name, a in pairs(ns.DIRECT) do
-  BINDINGS[#BINDINGS + 1] = { name = name, button = ns.ACTIONS[a].key }
+  BINDINGS[#BINDINGS + 1] = { name = name, button = "P" .. a, action = a }
 end
 table.sort(BINDINGS, function(x, y) return x.name < y.name end)
 
@@ -223,6 +222,7 @@ end
 
 local function help()
   out("hold your wheel key, flick toward an action, then a place, release to send.")
+  out("To cancel, release with the cursor in the red ring around the wheel, at any step.")
   out("EFC and FC: release right after the action = ping the carrier. Optional steps: side (one big sector) and count.")
   out("In a battleground calls go to /bg; anywhere else they are whispered to you (practice).")
   out("/cnc scale <0.6-2> : wheel size (default 1)")
@@ -245,7 +245,8 @@ local function status()
     tostring(CnCDB.carriers.enemy), tostring(CnCDB.carriers.friend))
   for _, b in ipairs(BINDINGS) do
     local keys = { GetBindingKey(b.name) }
-    if #keys > 0 then out("  %s: %s", _G["BINDING_NAME_" .. b.name], table.concat(keys, ", ")) end
+    local what = b.action and (" (" .. ns.ACTIONS[b.action].label .. ")") or ""
+    if #keys > 0 then out("  %s%s: %s", _G["BINDING_NAME_" .. b.name], what, table.concat(keys, ", ")) end
   end
 end
 

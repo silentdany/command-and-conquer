@@ -1,4 +1,7 @@
--- Wheel content, v0.8 (redesign validated by Dany on 19/11/2026).
+-- Wheel content, v0.8 (redesign validated by Dany on 19/11/2026), with the
+-- v0.9 changes (Dany's feedback after his games of 2 and 3/12/2026): INC is
+-- renamed WARN, EFC also has the flag room, and the CANCEL sectors are gone
+-- (a red ring around the wheel cancels instead, see Wheel.lua).
 --
 -- Everything turns around the two flag carriers, plus very simple orders:
 -- the target is pick-up groups, organised teams use Discord.
@@ -7,7 +10,7 @@
 --
 -- Step 1, 5 sectors (pentagon, point up, no empty sector):
 --   1 top EFC (their carrier, the most urgent), 2 top right ATTACK,
---   3 bottom right FC (our carrier), 4 bottom left DEF, 5 top left INC.
+--   3 bottom right FC (our carrier), 4 bottom left DEF, 5 top left WARN.
 --   Attack on the right, defence on the left, urgency on top.
 --
 -- Step 2, places in a "pyramid" (Dany's view of the map), the same on
@@ -17,11 +20,12 @@
 --   Blue = our side, red = their side. Mid has no side.
 --
 -- Optional steps (release = send what is picked so far):
---   side ring: one big sector on top = the same place on the other side,
---              CANCEL bottom left.
---   count ring: ALL top, 1 top right, 2 bottom right, 3 bottom, CANCEL
---               bottom left, 5 top left. For INC the top sector changes
---               side instead (see below).
+--   side ring: one big sector on top = the same place on the other side.
+--   count ring: ALL top, 1 top right, 2 bottom right, 3 bottom, 5 top left
+--               (bottom left empty since the CANCEL sector left, v0.9).
+--               For WARN the top sector changes side instead (see below).
+-- Cancel: release the key with the cursor in the red ring around the wheel
+-- (Wheel.lua), at any step. The center of a ring keeps its default call.
 --
 -- Messages: short pro abbreviation in capitals first, then a plain English
 -- sentence for newcomers, with side and place in capitals (19/11/2026):
@@ -32,18 +36,14 @@
 
 local _, ns = ...
 
-ns.VERSION = "0.8.9"
-ns.CANCEL = "CANCEL"
+ns.VERSION = "0.9.0"
 
 -- Ring indices (see RINGS in Wheel.lua).
 ns.RING_ACTIONS = 1
 ns.RING_PLACES = 2
 ns.RING_SIDE = 3
 ns.RING_COUNT = 4
-ns.RING_COUNT2 = 5 -- count ring opened after a side change (INC)
-
--- Sector used by CANCEL on each optional ring (always bottom left).
-ns.CANCEL_SLOT = { [3] = 3, [4] = 5, [5] = 5 }
+ns.RING_COUNT2 = 5 -- count ring opened after a side change (WARN)
 
 ns.OURS, ns.THEIRS, ns.NEUTRAL = "ours", "theirs", "neutral"
 
@@ -75,7 +75,7 @@ ns.PING_EFC = { kind = "attack", who = "enemy", carrier = true, mark = true }
 ns.PING_ATTACK = { kind = "attack", who = "enemy" }
 ns.PING_FC = { kind = "assist", who = "friend", carrier = true }
 ns.PING_ME = { kind = "assist", who = "me" }
-ns.PING_INC = { kind = "warning", who = "enemy" }
+ns.PING_WARN = { kind = "warning", who = "enemy" }
 
 local function where(place, side)
   if place.neutral then return place.name end
@@ -100,13 +100,13 @@ local function playersMessage(abbr, verb, count, at)
   return abbr .. ": " .. count.n .. " " .. verb .. " " .. at
 end
 
--- Enemies seen (INC): "INC: 3 enemies coming at OUR TUNNEL".
+-- Enemies seen (WARN, ex INC): "WARN: 3 enemies coming at OUR TUNNEL".
 local function enemiesMessage(count, side, at)
   local verb = (side == ns.THEIRS) and " at " or " coming at "
-  if not count then return "INC: enemies" .. verb .. at end
-  if count.n == "all" then return "INC: all enemies" .. verb .. at end
-  if count.n == 1 then return "INC: 1 enemy" .. verb .. at end
-  return "INC: " .. count.n .. " enemies" .. verb .. at
+  if not count then return "WARN: enemies" .. verb .. at end
+  if count.n == "all" then return "WARN: all enemies" .. verb .. at end
+  if count.n == 1 then return "WARN: 1 enemy" .. verb .. at end
+  return "WARN: " .. count.n .. " enemies" .. verb .. at
 end
 
 ns.ACTIONS = {
@@ -115,7 +115,8 @@ ns.ACTIONS = {
     side = ns.OURS,          -- blue first: that's where we can catch him
     optional = true,         -- release after step 1 = ping their carrier
     msg = "EFC: attack their flag carrier",
-    places = { false, true, true, true, true, true }, -- no flag room
+    -- Flag room added in v0.9: blue = he just took our flag, red = he waits
+    -- in their flag room for his flag to come home.
     placeMsg = function(at) return "EFC: their flag carrier is at " .. at end,
     flip = true,
   },
@@ -145,7 +146,9 @@ ns.ACTIONS = {
     countMsg = function(count, at) return playersMessage("DEF", "defend", count, at) end,
   },
   {
-    key = "INC", label = "INC", icon = "inc", ping = ns.PING_INC,
+    -- WARN (renamed from INC on 04/12/2026): enemies coming, or seen when
+    -- scouting. Same behaviour, same war horn icon.
+    key = "WARN", label = "WARN", icon = "inc", ping = ns.PING_WARN,
     side = ns.OURS,          -- quick alert at home; red = scouting their side
     placeMsg = function(at, side) return enemiesMessage(nil, side, at) end,
     countMsg = function(count, at, side) return enemiesMessage(count, side, at) end,
@@ -153,8 +156,11 @@ ns.ACTIONS = {
   },
 }
 
--- Binding name -> action index for the direct bindings (skip step 1).
-ns.DIRECT = { CNC_EFC = 1, CNC_ATTACK = 2, CNC_FC = 3, CNC_DEF = 4, CNC_INC = 5 }
+-- Direct bindings (skip step 1), by position on the pentagon so the same
+-- keys work in every battleground (decision 23/11, done in v0.9).
+-- Binding name -> action index (= sector of step 1).
+ns.DIRECT = { CNC_1 = 1, CNC_2 = 2, CNC_3 = 3, CNC_4 = 4, CNC_5 = 5 }
+ns.DIRECT_NAMES = { "1 top", "2 top right", "3 bottom right", "4 bottom left", "5 top left" }
 
 ns.UNDO_MSG = "Ignore my last call"
 
@@ -169,17 +175,13 @@ ns.UNDO_MSG = "Ignore my last call"
 --   meMsgs[path] message when you carry their flag (experimental)
 --   views[base]  what a ring shows when it opens after base:
 --                { ring = r, center = node, nodes = { [i] = node } }
---                node = { key, label, icon, side, big, cancel }
+--                node = { key, label, icon, side, big }
 --   paths[path]  { action = a, place = p, side = s, count = c, flipped }
 function ns.BuildTree()
   local msgs, nexts, pings, meMsgs, views, paths = {}, {}, {}, {}, {}, {}
 
   local actionsView = { ring = ns.RING_ACTIONS, nodes = {} }
   views[""] = actionsView
-
-  local function cancelNode()
-    return { key = ns.CANCEL, label = ns.CANCEL, icon = "cancel", cancel = true }
-  end
 
   local function placeNode(place, side, big)
     return { key = place.key, label = place.label, icon = place.icon, side = sideOf(place, side), big = big }
@@ -190,7 +192,6 @@ function ns.BuildTree()
     local view = { ring = ring, nodes = {}, center = placeNode(place, side) }
     views[p] = view
     nexts[p] = ring
-    view.nodes[ns.CANCEL_SLOT[ring]] = cancelNode()
     local at = where(place, side)
     for slot, count in pairs(ns.COUNTS) do
       if not (withFlip and slot == 1) then
@@ -236,7 +237,7 @@ function ns.BuildTree()
           local fp = p .. "-1"
           nexts[p] = ns.RING_SIDE
           views[p] = { ring = ns.RING_SIDE, center = placeNode(place, side),
-            nodes = { [1] = placeNode(place, flipSide, true), [ns.CANCEL_SLOT[ns.RING_SIDE]] = cancelNode() } }
+            nodes = { [1] = placeNode(place, flipSide, true) } }
           views[p].nodes[1].key = "FLIP"
           msgs[fp] = action.placeMsg(where(place, flipSide), flipSide)
           if action.mePlaceMsg then meMsgs[fp] = action.mePlaceMsg(where(place, flipSide)) end
@@ -292,7 +293,7 @@ function ns.PingLine(spec, opts)
 end
 
 -- Path from wheel keys, for situations and tests:
--- ns.PathFromKeys(tree, "INC > RAMP > FLIP > 3") -> "5-3-1-4"
+-- ns.PathFromKeys(tree, "WARN > RAMP > FLIP > 3") -> "5-3-1-4"
 function ns.PathFromKeys(tree, text)
   local base, path = "", nil
   for token in text:gmatch("[^>%s]+") do
@@ -300,7 +301,7 @@ function ns.PathFromKeys(tree, text)
     if not view then return nil, "nothing to pick after " .. tostring(path) end
     local found
     for i, node in pairs(view.nodes) do
-      if node.key == token:upper() and not node.cancel then found = i end
+      if node.key == token:upper() then found = i end
     end
     if not found then return nil, "no \"" .. token .. "\" on that ring" end
     path = (base == "") and ("" .. found) or (base .. "-" .. found)

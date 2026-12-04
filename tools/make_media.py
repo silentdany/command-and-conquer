@@ -5,7 +5,8 @@ Usage, from the repo root:
     npm pack @iconify-json/game-icons && tar xzf iconify-json-game-icons-*.tgz
     pip install cairosvg pillow
     python3 tools/make_media.py package/icons.json   # everything
-    python3 tools/make_media.py textures             # sectors and center only (Pillow)
+    python3 tools/make_media.py textures             # sectors, center, cancel ring (Pillow)
+    python3 tools/make_media.py cancel               # cancel ring only (Pillow)
     python3 tools/make_media.py png OUT_DIR          # PNG copies of Media/ (Pillow)
 
 Writes CommandAndConquer/Media/:
@@ -13,6 +14,7 @@ Writes CommandAndConquer/Media/:
     sector5_fill.tga, sector5_border.tga   one sector of a 5-part wheel (step 1, v0.8)
     sector6_fill.tga, sector6_border.tga   one sector of a 6-part wheel, pointing up
     center.tga                              center disc with its border
+    cancel_ring.tga                         red cancel ring around the wheel (v0.9)
     icons/<name>.tga                        white icons, 64x64: game-icons.net, or
                                             tools/icons/<name>.svg when present
 
@@ -130,6 +132,44 @@ def make_center():
     save_tga(img, "center.tga")
 
 
+# Cancel ring (v0.9): inner radius CANCEL_INNER of the texture size (the
+# add-on sizes the texture so that this edge sits a small gap outside the
+# wheel), sharp inner edge, fading out toward the outside. White: the add-on
+# tints it red and sets its strength.
+CANCEL_INNER = 0.40
+CANCEL_OUTER = 0.495
+
+
+def make_cancel_ring():
+    size = 512
+    big = size * SS
+    c = big / 2
+    r_in, r_out = CANCEL_INNER * big, CANCEL_OUTER * big
+    alpha = Image.new("L", (big, big), 0)
+    px = alpha.load()
+    # Radial profile: full at the inner edge, then a smooth fade to 0.
+    lut = []
+    steps = 1024
+    for i in range(steps + 1):
+        t = i / steps
+        lut.append(int(255 * (1 - t) ** 1.6))
+    r_in2, r_out2 = r_in * r_in, r_out * r_out
+    for y in range(big):
+        dy = y + 0.5 - c
+        dy2 = dy * dy
+        if dy2 > r_out2:
+            continue
+        for x in range(big):
+            dx = x + 0.5 - c
+            d2 = dx * dx + dy2
+            if r_in2 <= d2 <= r_out2:
+                t = (math.sqrt(d2) - r_in) / (r_out - r_in)
+                px[x, y] = lut[int(t * steps)]
+    img = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+    img.putalpha(alpha.resize((size, size), Image.LANCZOS))
+    save_tga(img, "cancel_ring.tga")
+
+
 def _svg_png(svg):
     import cairosvg  # only needed for the icons
 
@@ -193,10 +233,14 @@ def main():
         for n in (3, 5, 6):
             make_sectors(n)
         make_center()
+        make_cancel_ring()
+    elif args == ["cancel"]:
+        make_cancel_ring()
     elif len(args) == 1:
         for n in (3, 5, 6):
             make_sectors(n)
         make_center()
+        make_cancel_ring()
         make_icons(args[0])
     else:
         sys.exit(__doc__)
