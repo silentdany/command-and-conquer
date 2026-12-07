@@ -18,14 +18,14 @@ local loadIn = (setfenv and loadstring) and function(src, name) return assert(lo
   or function(src, name) return assert(load(src, name)) end
 
 local Emu = loadIn(read(ROOT .. "/tools/sim/wowemu.lua"), "@wowemu.lua")()
-Emu.bindings = { CNC_WHEEL = { "TAB" }, CNC_5 = { "SHIFT-TAB" }, CNC_1 = { "CTRL-TAB" } }
+Emu.bindings = { CNC_WHEEL = { "TAB" }, CNC_5 = { "SHIFT-TAB" }, CNC_1 = { "CTRL-TAB" }, CNC_3 = { "ALT-TAB" } }
 Emu.units.target = { name = "Gruk", friendly = false }
 
 local ns = Emu.loadAddon("CommandAndConquer", ROOT .. "/CommandAndConquer", read)
 Emu.watchCalls(ns)
 local W = ns.Wheel
 local send = W.send
-local R1, R2, R3, R4, R5 = W.rings[1], W.rings[2], W.rings[3], W.rings[4], W.rings[5]
+local R1, R2, R3, R4, R5, R6 = W.rings[1], W.rings[2], W.rings[3], W.rings[4], W.rings[5], W.rings[6]
 
 local passed = 0
 local function check(cond, what)
@@ -142,15 +142,20 @@ check(call({ 1, 4 }, { 2, 1 }, { 4, 4 }) == "DEF: 3 defend OUR FLAG ROOM", lastC
 wait(1.1)
 check(call({ 1, 4 }, { 2, 6 }, { 4, 1 }) == "DEF: everyone defend OUR TUNNEL", lastChat())
 wait(1.1)
-check(call({ 1, 2 }, { 2, 2 }, { 4, 1 }) == "ATTACK: everyone attack THEIR ROOF", lastChat())
-check(lastPing() == "attack@target", tostring(lastPing()))
+reset()
+check(call({ 1, 2 }, { 2, 2 }, { 4, 1 }) == "ATTACK: everyone attack EROOF", lastChat())
+drain()
+check(#log.ping == 0, "no ping with ATTACK (v0.9.1)")
 wait(1.1)
-check(call({ 1, 2 }, { 2, 3 }, { 4, 2 }) == "ATTACK: 1 attack THEIR RAMP", lastChat())
+check(call({ 1, 2 }, { 2, 3 }, { 4, 2 }) == "ATTACK: 1 attack ERAMP", lastChat())
 wait(1.1)
 check(call({ 1, 2 }, { 2, 4 }) == "ATTACK: attack MID", lastChat())
 wait(1.1)
-check(call({ 1, 2 }, { 2, 6 }, { 4, 0 }) == "ATTACK: attack THEIR TUNNEL", "count center = without count")
+check(call({ 1, 2 }, { 2, 6 }, { 4, 0 }) == "ATTACK: attack ETUNNEL", "count center = without count")
 check(R4.nodes[1].big.text == "ALL" and R4.nodes[6].big.text == "5", "count labels")
+check(R4.nodes[5].big.text == "", "no 0 for ATTACK (WARN only)")
+wait(1.1)
+check(call({ 1, 4 }, { 2, 3 }, { 4, 5 }) == "DEF: defend OUR RAMP", "no 0 for DEF: empty sector ignored")
 
 print("== 5. EFC: release after step 1 = their carrier")
 wait(1.1)
@@ -160,7 +165,7 @@ check(lastPing() == "attack@target", tostring(lastPing()))
 wait(1.1)
 check(call({ 1, 1 }, { 2, 3 }) == "EFC: their flag carrier is at OUR RAMP", lastChat())
 wait(1.1)
-check(call({ 1, 1 }, { 2, 3 }, { 3, 1 }) == "EFC: their flag carrier is at THEIR RAMP", lastChat())
+check(call({ 1, 1 }, { 2, 3 }, { 3, 1 }) == "EFC: their flag carrier is at ERAMP", lastChat())
 check(R3.nodes[1].icon.color[1] > 0.8 and R3.nodes[1].icon.color[3] < 0.3, "flip sector is red")
 wait(1.1)
 check(call({ 1, 1 }, { 2, 4 }) == "EFC: their flag carrier is at MID", lastChat())
@@ -170,7 +175,7 @@ wait(1.1)
 check(call({ 1, 1 }, { 2, 1 }) == "EFC: their flag carrier is at OUR FLAG ROOM", lastChat())
 check(R2.nodes[1].label.text == "FR" and R2.nodes[1].icon.color[3] > 0.9, "EFC flag room, blue")
 wait(1.1)
-check(call({ 1, 1 }, { 2, 1 }, { 3, 1 }) == "EFC: their flag carrier is at THEIR FLAG ROOM", lastChat())
+check(call({ 1, 1 }, { 2, 1 }, { 3, 1 }) == "EFC: their flag carrier is at EFR", lastChat())
 -- The side ring has no CANCEL sector any more: only the big sector.
 Emu.mouse(Emu.W / 2, Emu.H / 2)
 open(); moveTo(R1.nodes[1]); moveTo(R2.nodes[3])
@@ -181,20 +186,55 @@ check(send:GetAttribute("path") == "1-3", "empty sector ignored")
 release()
 check(lastChat() == "EFC: their flag carrier is at OUR RAMP", lastChat())
 
-print("== 6. FC: our carrier, CAP on top")
+print("== 6. FC: DEF, TAKE, CAP first (v0.9.1)")
 wait(1.1)
 Emu.units.target = { name = "Bob", friendly = true }
+reset()
 check(call({ 1, 3 }) == "FC: escort our carrier", lastChat())
 check(lastPing() == "assist@target", tostring(lastPing()))
+Emu.mouse(Emu.W / 2, Emu.H / 2)
+open(); moveTo(R1.nodes[3])
+check(R6:IsShown() and not R2:IsShown(), "FC opens its ring of 3")
+labels = {}
+for i = 1, 3 do labels[i] = R6.nodes[i].label.text end
+check(table.concat(labels, ",") == "DEF,TAKE,CAP", table.concat(labels, ","))
+local tx, ty = Emu.centerOf(R6.nodes[1])
+local rx, ry = Emu.centerOf(R6)
+check(math.abs(tx - rx) < 0.01 and ty > ry, "DEF on top")
+check(W.preview.text.text == "FC: escort our carrier", "preview at the center")
+release()
+check(lastChat() == "FC: escort our carrier", lastChat())
 wait(1.1)
-local n = #log.ping
-check(call({ 1, 3 }, { 2, 1 }) == "CAP: our flag is home, cap now", lastChat())
+check(call({ 1, 3 }, { 6, 0 }) == "FC: escort our carrier", "center = escort")
+check(lastPing() == "assist@target", tostring(lastPing()))
+wait(1.1)
+reset()
+check(call({ 1, 3 }, { 6, 1 }) == "FC: escort our carrier", "DEF released at once = escort")
+check(lastPing() == "assist@target", tostring(lastPing()))
+wait(1.1)
+reset()
+check(call({ 1, 3 }, { 6, 2 }) == "TAKE: emergency, take their flag now", lastChat())
 drain()
-check(#log.ping == n, "no ping with CAP")
+check(#log.ping == 0, "no ping with TAKE")
 wait(1.1)
-check(call({ 1, 3 }, { 2, 6 }) == "FC: escort our carrier, THEIR TUNNEL", lastChat())
+check(call({ 1, 3 }, { 6, 3 }) == "CAP: emergency, our flag is home, cap now", lastChat())
+drain()
+check(#log.ping == 0, "no ping with CAP")
+check(not R2:IsShown() and not W.root:IsShown(), "TAKE and CAP end the call")
 wait(1.1)
-check(call({ 1, 3 }, { 2, 6 }, { 3, 1 }) == "FC: escort our carrier, OUR TUNNEL", lastChat())
+reset()
+check(call({ 1, 3 }, { 6, 1 }, { 2, 6 }) == "FC: escort our carrier, ETUNNEL", lastChat())
+check(lastPing() == "assist@target", tostring(lastPing()))
+wait(1.1)
+check(call({ 1, 3 }, { 6, 1 }, { 2, 6 }, { 3, 1 }) == "FC: escort our carrier, OUR TUNNEL", lastChat())
+-- The flag room is back in FC (CAP left the places ring).
+wait(1.1)
+check(call({ 1, 3 }, { 6, 1 }, { 2, 1 }) == "FC: escort our carrier, EFR", lastChat())
+check(R2.nodes[1].label.text == "FR" and R2.nodes[1].icon.color[1] > 0.8, "FC flag room, red first")
+wait(1.1)
+check(call({ 1, 3 }, { 6, 1 }, { 2, 1 }, { 3, 1 }) == "FC: escort our carrier, OUR FLAG ROOM", lastChat())
+wait(1.1)
+check(call({ 1, 3 }, { 6, 1 }, { 2, 4 }) == "FC: escort our carrier, MID", lastChat())
 Emu.units.target = { name = "Gruk", friendly = false }
 
 print("== 7. WARN (ex INC): home, their side, counts")
@@ -203,20 +243,31 @@ check(call({ 1, 5 }, { 2, 6 }) == "WARN: enemies coming at OUR TUNNEL", lastChat
 wait(1.1)
 check(call({ 1, 5 }, { 2, 6 }, { 4, 4 }) == "WARN: 3 enemies coming at OUR TUNNEL", lastChat())
 wait(1.1)
+reset()
 check(call({ 1, 5 }, { 2, 6 }, { 4, 2 }) == "WARN: 1 enemy coming at OUR TUNNEL", lastChat())
-check(lastPing() == "warning@target", tostring(lastPing()))
+drain()
+check(#log.ping == 0, "no ping with WARN (v0.9.1)")
 wait(1.1)
-check(call({ 1, 5 }, { 2, 3 }, { 4, 1 }) == "WARN: enemies at THEIR RAMP", lastChat())
+check(call({ 1, 5 }, { 2, 3 }, { 4, 1 }) == "WARN: enemies at ERAMP", lastChat())
 wait(1.1)
-check(call({ 1, 5 }, { 2, 3 }, { 4, 1 }, { 5, 3 }) == "WARN: 2 enemies at THEIR RAMP", lastChat())
+check(call({ 1, 5 }, { 2, 3 }, { 4, 1 }, { 5, 3 }) == "WARN: 2 enemies at ERAMP", lastChat())
 wait(1.1)
-check(call({ 1, 5 }, { 2, 3 }, { 4, 1 }, { 5, 1 }) == "WARN: all enemies at THEIR RAMP", lastChat())
+check(call({ 1, 5 }, { 2, 3 }, { 4, 1 }, { 5, 1 }) == "WARN: all enemies at ERAMP", lastChat())
 wait(1.1)
 check(call({ 1, 5 }, { 2, 4 }, { 4, 1 }) == "WARN: all enemies coming at MID", lastChat())
 wait(1.1)
--- Bottom left of the count ring is empty since CANCEL left (v0.9).
-check(call({ 1, 5 }, { 2, 2 }, { 4, 5 }) == "WARN: enemies coming at OUR ROOF", "empty count sector ignored")
-check(not R4.nodes[5].icon:IsShown() and R4.nodes[5].big.text == "", "no CANCEL sector")
+-- 0 = nobody there (v0.9.1), bottom left, on both count rings.
+check(call({ 1, 5 }, { 2, 3 }, { 4, 5 }) == "WARN: OUR RAMP clear", lastChat())
+check(R4.nodes[5].big.text == "0", "0 bottom left: " .. tostring(R4.nodes[5].big.text))
+wait(1.1)
+check(call({ 1, 5 }, { 2, 3 }, { 4, 1 }, { 5, 5 }) == "WARN: ERAMP clear", lastChat())
+check(R5.nodes[5].big.text == "0", "0 after the side change")
+wait(1.1)
+check(call({ 1, 5 }, { 2, 4 }, { 4, 5 }) == "WARN: MID clear", lastChat())
+wait(1.1)
+check(call({ 1, 5 }, { 2, 1 }, { 4, 5 }) == "WARN: OUR FLAG ROOM clear", lastChat())
+drain()
+check(#log.ping == 0, "no ping on a clear")
 
 print("== 8. Nothing sent: centers, step 1")
 local count = #Emu.macros
@@ -230,13 +281,14 @@ count = #Emu.macros
 local cancels = (CnCDB.report.stats.cancel or 0)
 check(cancelCall() == 0, "step 1")
 check(cancelCall({ 1, 1 }) == 0, "after EFC (center would send their carrier)")
-check(cancelCall({ 1, 3 }, { 2, 6 }) == 0, "FC > TUN, places ring")
-check(cancelCall({ 1, 3 }, { 2, 6 }, { 3, 1 }) == 0, "side ring, after the flip")
+check(cancelCall({ 1, 3 }) == 0, "FC ring (center would escort)")
+check(cancelCall({ 1, 3 }, { 6, 1 }, { 2, 6 }) == 0, "FC > DEF > TUN, places ring")
+check(cancelCall({ 1, 3 }, { 6, 1 }, { 2, 6 }, { 3, 1 }) == 0, "side ring, after the flip")
 check(cancelCall({ 1, 5 }, { 2, 3 }, { 4, 1 }, { 5, 4 }) == 0, "second count ring")
 check(cancelCall({ 1, 2 }, { 2, 2 }, { 4, 0 }) == 0, "count ring center picked, then the ring")
 drain()
 check(#Emu.macros == count and #log.ping == 0, "no message, no ping")
-check(CnCDB.report.stats.cancel == cancels + 6, "cancels counted: " .. tostring(CnCDB.report.stats.cancel))
+check(CnCDB.report.stats.cancel == cancels + 7, "cancels counted: " .. tostring(CnCDB.report.stats.cancel))
 check(send:GetAttribute("result") == "cancel" and not W.root:IsShown(), "closed, result cancel")
 check(W.toast:IsShown() and W.toast.text.text == "Cancelled", "toast says cancelled")
 -- Every direction, every ring: just inside the gap still sends.
@@ -273,6 +325,16 @@ check(lastChat() == "WARN: 5 enemies coming at OUR GRAVEYARD", lastChat())
 wait(1.1)
 open("CTRL-TAB"); release("CTRL-TAB")
 check(lastChat() == "EFC: attack their flag carrier", "key 1 (top, EFC), release = their carrier")
+wait(1.1)
+open("ALT-TAB"); check(R6:IsShown() and not R1:IsShown() and not R2:IsShown(), "key 3 (bottom right, FC) opens the FC ring")
+moveTo(R6.nodes[2]); release("ALT-TAB")
+check(lastChat() == "TAKE: emergency, take their flag now", lastChat())
+wait(1.1)
+open("ALT-TAB"); moveTo(R6.nodes[1]); moveTo(R2.nodes[3]); release("ALT-TAB")
+check(lastChat() == "FC: escort our carrier, ERAMP", lastChat())
+wait(1.1)
+open("ALT-TAB"); release("ALT-TAB")
+check(lastChat() == "FC: escort our carrier", "key 3 released at once = escort")
 check(BINDING_NAME_CNC_1 == "C&C: 1 top" and BINDING_NAME_CNC_5 == "C&C: 5 top left", tostring(BINDING_NAME_CNC_5))
 check(BINDING_NAME_CNC_INC == nil and BINDING_NAME_CNC_EFC == nil, "old action keys gone")
 
@@ -280,13 +342,13 @@ print("== 10. No anti-spam: calls right after each other all go")
 wait(1.1)
 check(call({ 1, 4 }, { 2, 5 }) == "DEF: defend OUR GRAVEYARD", lastChat())
 reset()
-check(call({ 1, 2 }, { 2, 5 }) == "ATTACK: attack THEIR GRAVEYARD", "second call at once goes")
-check(call({ 1, 2 }, { 2, 5 }) == "ATTACK: attack THEIR GRAVEYARD", "the same call again goes")
+check(call({ 1, 2 }, { 2, 5 }) == "ATTACK: attack EGY", "second call at once goes")
+check(call({ 1, 2 }, { 2, 5 }) == "ATTACK: attack EGY", "the same call again goes")
 
 print("== 11. Outside a BG: practice whisper (automatic)")
 wait(1.1)
 Emu.setBG(false)
-check(call({ 1, 3 }, { 2, 1 }) == "CAP: our flag is home, cap now", lastChat())
+check(call({ 1, 3 }, { 6, 3 }) == "CAP: emergency, our flag is home, cap now", lastChat())
 check(lastMacro():match("^/w Elemente%-Venera CAP"), lastMacro())
 Emu.setBG(true)
 
@@ -300,12 +362,21 @@ for path, msg in pairs(tree.msgs) do
   check(msg:match("^%u+: "), "abbreviation first: " .. msg)
 end
 for path, r in pairs(tree.nexts) do check(tree.views[path] and tree.views[path].ring == r, "view " .. path) end
+-- Pings only on the carriers (v0.9.1), never on TAKE or CAP.
+for path, msg in pairs(tree.msgs) do
+  local abbr = msg:match("^(%u+):")
+  local want = (abbr == "EFC" or abbr == "FC")
+  check((tree.pings[path] ~= nil) == want, "ping on " .. path .. ": " .. msg)
+end
 print("  " .. total .. " messages")
 
 print("== 12b. Side of every call: icon colour, OUR / THEIR in the message")
 -- Dany saw a call with the wrong side (04/12/2026). Every path with a side
 -- is played for real: the picked icon must have the side's colour, and the
--- message must say that side, and never the other one.
+-- message must say that side, and never the other one. Their side is
+-- written E + place since v0.9.1 ("ERAMP"), our side "OUR RAMP".
+local ENAME = {}
+for _, place in ipairs(ns.PLACES) do ENAME[place.key] = place.ename end
 local SIDE_COLOR = { ours = W.COLOR_SIDE.ours, theirs = W.COLOR_SIDE.theirs, neutral = W.COLOR_SIDE.neutral }
 local function stepsOf(path)
   local steps, base, ring = {}, "", 1
@@ -323,7 +394,11 @@ table.sort(keys)
 for _, path in ipairs(keys) do
   local info, msg = tree.paths[path], tree.msgs[path]
   if info.side then
-    local our, their = msg:find("OUR ") ~= nil, msg:find("THEIR ") ~= nil
+    local our = msg:find("OUR ") ~= nil
+    local ename = ENAME[info.place]
+    local their = ename ~= nil and msg:find(ename, 1, true) ~= nil
+    check(not msg:find("THEIR "), path .. " old THEIR form: " .. msg)
+    if info.side == "theirs" then check(ename and msg:sub(-#ename) == ename or msg:find(ename .. " clear", 1, true), path .. " E form: " .. msg) end
     if info.side == "ours" then check(our and not their, path .. " should say OUR: " .. msg)
     elseif info.side == "theirs" then check(their and not our, path .. " should say THEIR: " .. msg)
     else check(not our and not their, path .. " has no side: " .. msg) end
@@ -360,13 +435,13 @@ Emu.mouse(Emu.centerOf(R1.nodes[2])); Emu.wait(0.15)
 check(R2:IsShown() and send:GetAttribute("a") == 2, "ATTACK picked after the delay")
 Emu.mouse(Emu.centerOf(R2.nodes[1])); Emu.wait(0.15)
 release()
-check(lastChat() == "ATTACK: attack THEIR FLAG ROOM", lastChat())
+check(lastChat() == "ATTACK: attack EFR", lastChat())
 -- Released before the delay: the pending sector is not taken.
 wait(1.1)
 open(); Emu.mouse(Emu.centerOf(R1.nodes[4])); Emu.wait(0.15)
 Emu.mouse(Emu.centerOf(R2.nodes[3])); Emu.tick(0.03)
 release()
-check(lastChat() == "ATTACK: attack THEIR FLAG ROOM", "pending pick dropped on release")
+check(lastChat() == "ATTACK: attack EFR", "pending pick dropped on release")
 
 print("== 14. Experimental: Ignore my last call")
 wait(1.1)
@@ -422,7 +497,7 @@ wait(1.1)
 check(call({ 1, 3 }) == "FC: escort our carrier", "no UnitIsUnit in secure code")
 Emu.secureExtras.UnitIsUnit = UnitIsUnit
 wait(1.1)
-check(call({ 1, 3 }, { 2, 3 }) == "FC: I have their flag, escort me, THEIR RAMP", lastChat())
+check(call({ 1, 3 }, { 6, 1 }, { 2, 3 }) == "FC: I have their flag, escort me, ERAMP", lastChat())
 check(lastPing() == "assist@player", tostring(lastPing()))
 Emu.secureExtras.UnitIsUnit = nil
 SlashCmdList.COMMANDANDCONQUER("exp off")
@@ -435,7 +510,7 @@ reset()
 Emu.setCombat(true)
 check(call({ 1, 5 }, { 2, 1 }, { 4, 3 }) == "WARN: 2 enemies coming at OUR FLAG ROOM", lastChat())
 wait(1.1)
-check(call({ 1, 1 }, { 2, 2 }, { 3, 1 }) == "EFC: their flag carrier is at THEIR ROOF", lastChat())
+check(call({ 1, 1 }, { 2, 2 }, { 3, 1 }) == "EFC: their flag carrier is at EROOF", lastChat())
 SlashCmdList.COMMANDANDCONQUER("scale 1.5")
 drain()
 check(#log.blocked == 0, "blocked action in combat: " .. tostring(log.blocked[1] and log.blocked[1][2]))
@@ -486,7 +561,7 @@ check(CnCDB.report.stats.blocked == nil, "nothing blocked")
 print("== 21. Debug mode does not break anything")
 SlashCmdList.COMMANDANDCONQUER("debug")
 wait(1.1)
-check(call({ 1, 3 }, { 2, 1 }) == "CAP: our flag is home, cap now", lastChat())
+check(call({ 1, 3 }, { 6, 3 }) == "CAP: emergency, our flag is home, cap now", lastChat())
 SlashCmdList.COMMANDANDCONQUER("debug")
 
 print("== 22. The wheel stays on screen")

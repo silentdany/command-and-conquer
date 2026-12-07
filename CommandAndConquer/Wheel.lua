@@ -40,6 +40,7 @@ local RINGS = {
   { n = 3, outer = 150, icon = 58, hit = 74, center = true }, -- 3 side: one big sector
   { n = 6, outer = 150, icon = 40, hit = 52, center = true }, -- 4 counts
   { n = 6, outer = 150, icon = 40, hit = 52, center = true }, -- 5 counts after a side change
+  { n = 3, outer = 150, icon = 52, hit = 66, center = true }, -- 6 FC: DEF, TAKE, CAP (v0.9.1)
 }
 W.RINGS = RINGS
 local INNER_RATIO = 0.32 -- inner radius / outer radius, baked in the textures
@@ -88,6 +89,8 @@ W.COLOR_SIDE = COLOR_SIDE
 
 -- Pre-click on the wheel button. `button` is "LeftButton" for the main
 -- binding, or "P1" to "P5" (position on the first ring) for the direct keys.
+-- A direct key opens the ring that follows its action (next-<a>): the
+-- places, or the FC ring since v0.9.1.
 local ON_CLICK = [[
   local root = owner:GetFrameRef("root")
   local screen = owner:GetFrameRef("screen")
@@ -102,7 +105,7 @@ local ON_CLICK = [[
       return false
     end
     local preset = self:GetAttribute("preset-" .. button)
-    local first = preset and 2 or 1
+    local first = preset and (self:GetAttribute("next-" .. preset) or 2) or 1
     -- The wheel opens under the cursor, shifted in from the screen's edges
     -- just enough to stay whole on screen.
     local x, y = screen:GetMousePosition()
@@ -134,15 +137,15 @@ local ON_CLICK = [[
     if preset then
       local base = "" .. preset
       self:SetAttribute("a", preset)
-      self:SetAttribute("step", 2)
+      self:SetAttribute("step", first)
       self:SetAttribute("base", base)
       self:SetAttribute("path", base)
       self:SetAttribute("msg", self:GetAttribute("m" .. base) or "")
       r1:Hide()
-      local r2 = owner:GetFrameRef("r2")
-      r2:ClearAllPoints()
-      r2:SetPoint("CENTER", root, "CENTER")
-      r2:Show()
+      local rf = owner:GetFrameRef("r" .. first)
+      rf:ClearAllPoints()
+      rf:SetPoint("CENTER", root, "CENTER")
+      rf:Show()
     else
       self:SetAttribute("a", 0)
       self:SetAttribute("step", 1)

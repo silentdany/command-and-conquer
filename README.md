@@ -3,29 +3,29 @@
 Add-on WoW: Forever (interface 16001) pour lancer des calls en Warsong Gulch avec une roue radiale.
 Tout l'add-on est en anglais pour le moment.
 
-**Geste : tenir la touche, glisser, relâcher.** Version 0.9 (retours de jeu de Dany du 04/12/2026, sur la refonte 0.8 du 19/11) : tout tourne autour des deux porteurs, plus des ordres très simples.
+**Geste : tenir la touche, glisser, relâcher.** Version 0.9.1 (retours de jeu de Dany du 04/12 puis du 07/12/2026, sur la refonte 0.8 du 19/11) : tout tourne autour des deux porteurs, plus des ordres très simples.
 
 1. Tenir la touche de la roue : la roue s'ouvre sous le curseur.
 2. Étape 1, 5 cases en pentagone : **EFC** (leur porteur, en haut), **ATTACK** (haut droite), **FC** (notre porteur, bas droite), **DEF** (bas gauche), **WARN** (haut gauche, ex INC). Attaque à droite, défense à gauche, urgence en haut.
 3. Étape 2, les lieux en « pyramide », même disposition partout : salle du drapeau en haut, toit en haut à droite, rampe en bas à droite, mid en bas, cimetière (GY) en bas à gauche, tunnel en haut à gauche.
-4. Relâcher : le message part en /bg (avec un ping ciblé si une cible convient).
+4. Relâcher : le message part en /bg. Seuls les calls sur les porteurs (EFC, FC) ajoutent un ping (depuis la 0.9.1 : un ordre sur un lieu pinguait un ennemi au hasard).
 5. Annuler : relâcher avec le curseur dans l'**anneau rouge** autour de la roue, à n'importe quelle étape. Rien ne part (ni message, ni ping). L'anneau, discret, s'allume et grossit quand le curseur y entre.
 
 La roue s'ouvre sous le curseur, puis chaque anneau sur la case choisie ; près d'un bord de l'écran, l'anneau (le premier aussi, depuis la 0.8.2) s'ouvre décalé juste assez pour rester entier. Si une case se retrouve alors sous le curseur, elle n'est prise qu'après un vrai mouvement. Chaque décalage est noté dans le rapport (`[fit ...]`, ou `norect` si le jeu ne donne pas la position des cases).
 
-**Couleur = côté** : bleu = chez nous, rouge = chez eux. Jamais de mot à lire. Mid n'a pas de côté.
+**Couleur = côté** : bleu = chez nous, rouge = chez eux. Jamais de mot à lire. Mid n'a pas de côté. Dans les messages (0.9.1), chez eux s'écrit comme les habitués, un E devant le lieu : `ERAMP`, `EFR`, `EROOF`, `ETUNNEL`, `EGY` ; chez nous reste `OUR RAMP`.
 
 | Action | Relâcher après l'action | Étape 2 | Étapes optionnelles |
 |---|---|---|---|
-| EFC (leur porteur) | `EFC: attack their flag carrier` + ping | lieux en bleu, salle du drapeau comprise (0.9) : `EFC: their flag carrier is at OUR RAMP` | grosse case en haut = même lieu en rouge (chez eux) |
-| FC (notre porteur) | `FC: escort our carrier` + ping | CAP en haut (`CAP: our flag is home, cap now`), lieux en rouge : `FC: escort our carrier, THEIR TUNNEL` | grosse case en haut = même lieu en bleu |
+| EFC (leur porteur) | `EFC: attack their flag carrier` + ping | lieux en bleu, salle du drapeau comprise (0.9) : `EFC: their flag carrier is at OUR RAMP` | grosse case en haut = même lieu en rouge : `EFC: their flag carrier is at ERAMP` |
+| FC (notre porteur) | `FC: escort our carrier` + ping | 3 cases (0.9.1) : **DEF** en haut (même call que le centre, puis les 6 lieux), **TAKE** en bas à droite (`TAKE: emergency, take their flag now`), **CAP** en bas à gauche (`CAP: emergency, our flag is home, cap now`), sans ping | après DEF, lieux en rouge, salle du drapeau comprise : `FC: escort our carrier, ETUNNEL` ; puis grosse case = même lieu en bleu : `FC: escort our carrier, OUR FLAG ROOM` |
 | DEF | — | lieux en bleu : `DEF: defend OUR FLAG ROOM` | nombre : ALL (haut), 1, 2, 3, 5 : `DEF: 3 defend OUR FLAG ROOM` |
-| ATTACK | — | lieux en rouge : `ATTACK: attack THEIR ROOF` | nombre : `ATTACK: everyone attack THEIR ROOF` |
-| WARN (ex INC) | — | lieux en bleu : `WARN: enemies coming at OUR TUNNEL` | case du haut = même lieu en rouge (scouting), puis nombre ; ou nombre directement : `WARN: 3 enemies coming at OUR TUNNEL` |
+| ATTACK | — | lieux en rouge : `ATTACK: attack EROOF` | nombre : `ATTACK: everyone attack EROOF` |
+| WARN (ex INC) | — | lieux en bleu : `WARN: enemies coming at OUR TUNNEL` | case du haut = même lieu en rouge (scouting), puis nombre ; ou nombre directement : `WARN: 3 enemies coming at OUR TUNNEL`. **0** en bas à gauche (0.9.1) = personne : `WARN: OUR RAMP clear`, `WARN: ERAMP clear` |
 
-Relâcher au centre d'une étape optionnelle envoie ce qui est déjà choisi ; seul l'anneau rouge annule (les cases CANCEL ont disparu en 0.9). Notre porteur dans notre salle du drapeau : `DEF > FR` (CAP garde sa place en haut de FC, décision du 04/12/2026). Format des messages : abréviation pro en tête, phrase simple pour les novices, côté et lieu en majuscules. Carte complète : [CommandAndConquer/Data.lua](CommandAndConquer/Data.lua) (la même source sert à l'add-on, aux tests et à la page d'entraînement).
+Relâcher au centre d'une étape optionnelle envoie ce qui est déjà choisi ; seul l'anneau rouge annule (les cases CANCEL ont disparu en 0.9). Notre porteur dans notre salle du drapeau : `FC > DEF > FR > FLIP` (0.9.1 : CAP a quitté la roue des lieux de FC). Format des messages : abréviation pro en tête, phrase simple pour les novices, côté et lieu en majuscules. Carte complète : [CommandAndConquer/Data.lua](CommandAndConquer/Data.lua) (la même source sert à l'add-on, aux tests et à la page d'entraînement).
 
-Touches directes (Échap > Raccourcis > AddOns), par position depuis la 0.9 pour servir dans tous les BG : « C&C: 1 top » (EFC), « 2 top right » (ATTACK), « 3 bottom right » (FC), « 4 bottom left » (DEF), « 5 top left » (WARN) ouvrent directement l'étape 2. Les anciennes touches (« EFC only »…) n'existent plus : à refaire une fois.
+Touches directes (Échap > Raccourcis > AddOns), par position depuis la 0.9 pour servir dans tous les BG : « C&C: 1 top » (EFC), « 2 top right » (ATTACK), « 3 bottom right » (FC), « 4 bottom left » (DEF), « 5 top left » (WARN) ouvrent directement l'étape 2 (pour FC, la roue DEF / TAKE / CAP). Les anciennes touches (« EFC only »…) n'existent plus : à refaire une fois.
 
 ### Mode expérimental
 

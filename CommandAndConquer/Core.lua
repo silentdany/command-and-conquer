@@ -223,7 +223,7 @@ end
 local function help()
   out("hold your wheel key, flick toward an action, then a place, release to send.")
   out("To cancel, release with the cursor in the red ring around the wheel, at any step.")
-  out("EFC and FC: release right after the action = ping the carrier. Optional steps: side (one big sector) and count.")
+  out("EFC and FC: release right after the action = ping the carrier (only the carriers are pinged). FC: DEF (places), TAKE or CAP. Optional steps: side (one big sector) and count (WARN: 0 = clear).")
   out("In a battleground calls go to /bg; anywhere else they are whispered to you (practice).")
   out("/cnc scale <0.6-2> : wheel size (default 1)")
   out("/cnc ping : turn the pings sent with calls on or off")

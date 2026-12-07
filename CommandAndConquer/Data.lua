@@ -2,6 +2,14 @@
 -- v0.9 changes (Dany's feedback after his games of 2 and 3/12/2026): INC is
 -- renamed WARN, EFC also has the flag room, and the CANCEL sectors are gone
 -- (a red ring around the wheel cancels instead, see Wheel.lua).
+-- v0.9.1 (Dany's evening of tests of the 0.9.0, 07/12/2026):
+--   * WARN counts have a 0: "WARN: OUR RAMP clear" (bottom left sector).
+--   * Pings only on the carriers (FC and EFC): an order about a place has
+--     nobody to ping, the target was a random enemy.
+--   * FC opens a ring of 3 first: DEF (places, now with the flag room),
+--     TAKE and CAP (emergencies). Center = "FC: escort our carrier".
+--   * Their side is written the way regulars do: E before the place
+--     ("ERAMP", "EFR"); our side stays "OUR RAMP"; mid stays "MID".
 --
 -- Everything turns around the two flag carriers, plus very simple orders:
 -- the target is pick-up groups, organised teams use Discord.
@@ -21,22 +29,24 @@
 --
 -- Optional steps (release = send what is picked so far):
 --   side ring: one big sector on top = the same place on the other side.
---   count ring: ALL top, 1 top right, 2 bottom right, 3 bottom, 5 top left
---               (bottom left empty since the CANCEL sector left, v0.9).
---               For WARN the top sector changes side instead (see below).
+--   count ring: ALL top, 1 top right, 2 bottom right, 3 bottom, 5 top left;
+--               WARN only: 0 bottom left ("clear", v0.9.1), and the top
+--               sector changes side instead of ALL (see below).
+--   FC ring (v0.9.1): DEF top, TAKE bottom right, CAP bottom left.
 -- Cancel: release the key with the cursor in the red ring around the wheel
 -- (Wheel.lua), at any step. The center of a ring keeps its default call.
 --
 -- Messages: short pro abbreviation in capitals first, then a plain English
 -- sentence for newcomers, with side and place in capitals (19/11/2026):
---   "EFC: their flag carrier is at OUR RAMP", "DEF: 3 defend OUR FLAG ROOM".
+--   "EFC: their flag carrier is at OUR RAMP", "DEF: 3 defend OUR FLAG ROOM",
+--   "ATTACK: everyone attack EROOF" (their side: E + place, v0.9.1).
 --
 -- This file is plain data plus pure functions: the add-on reads it, the
 -- offline simulation and the training web page run the very same file.
 
 local _, ns = ...
 
-ns.VERSION = "0.9.0"
+ns.VERSION = "0.9.1"
 
 -- Ring indices (see RINGS in Wheel.lua).
 ns.RING_ACTIONS = 1
@@ -44,42 +54,48 @@ ns.RING_PLACES = 2
 ns.RING_SIDE = 3
 ns.RING_COUNT = 4
 ns.RING_COUNT2 = 5 -- count ring opened after a side change (WARN)
+ns.RING_FC = 6     -- FC: DEF, TAKE, CAP (v0.9.1)
 
 ns.OURS, ns.THEIRS, ns.NEUTRAL = "ours", "theirs", "neutral"
 
+-- name: our side ("OUR RAMP"); ename: their side, the regulars' jargon
+-- ("ERAMP", decision 07/12/2026).
 ns.PLACES = {
-  { key = "FR", label = "FR", icon = "fr", name = "FLAG ROOM" },
-  { key = "ROOF", label = "ROOF", icon = "roof", name = "ROOF" },
-  { key = "RAMP", label = "RAMP", icon = "ramp", name = "RAMP" },
+  { key = "FR", label = "FR", icon = "fr", name = "FLAG ROOM", ename = "EFR" },
+  { key = "ROOF", label = "ROOF", icon = "roof", name = "ROOF", ename = "EROOF" },
+  { key = "RAMP", label = "RAMP", icon = "ramp", name = "RAMP", ename = "ERAMP" },
   { key = "MID", label = "MID", icon = "mid", name = "MID", neutral = true },
-  { key = "GY", label = "GY", icon = "gy", name = "GRAVEYARD" },
-  { key = "TUN", label = "TUN", icon = "tunnel", name = "TUNNEL" },
+  { key = "GY", label = "GY", icon = "gy", name = "GRAVEYARD", ename = "EGY" },
+  { key = "TUN", label = "TUN", icon = "tunnel", name = "TUNNEL", ename = "ETUNNEL" },
 }
 
--- Count ring, by sector. key is also the label.
+-- Count ring, by sector. key is also the label. zero: WARN only
+-- ("nobody there", 07/12/2026), in the sector CANCEL left empty.
 ns.COUNTS = {
   [1] = { key = "ALL", n = "all" },
   [2] = { key = "1", n = 1 },
   [3] = { key = "2", n = 2 },
   [4] = { key = "3", n = 3 },
+  [5] = { key = "0", n = 0, zero = true },
   [6] = { key = "5", n = 5 },
 }
 
 -- Ping kinds, turned into "/ping" lines by ns.PingLine. Sent in the same
 -- secure macro as the message ("/ping [@unit]" tested OK in a BG, 17/11).
+-- Only the carriers are pinged (decision 07/12/2026): WARN, DEF and ATTACK
+-- name a place, and the target was a random enemy, often far from it.
 --   enemy:  their carrier (experimental unit) or the target if hostile
 --   friend: our carrier (experimental unit) or the target if friendly
 --   me:     yourself (only when you are the carrier)
---   warn:   "warning" on the target if hostile
 ns.PING_EFC = { kind = "attack", who = "enemy", carrier = true, mark = true }
-ns.PING_ATTACK = { kind = "attack", who = "enemy" }
 ns.PING_FC = { kind = "assist", who = "friend", carrier = true }
 ns.PING_ME = { kind = "assist", who = "me" }
-ns.PING_WARN = { kind = "warning", who = "enemy" }
 
+-- "OUR RAMP", "ERAMP" (their side), "MID".
 local function where(place, side)
   if place.neutral then return place.name end
-  return (side == ns.OURS and "OUR " or "THEIR ") .. place.name
+  if side == ns.OURS then return "OUR " .. place.name end
+  return place.ename
 end
 
 local function other(side)
@@ -100,10 +116,12 @@ local function playersMessage(abbr, verb, count, at)
   return abbr .. ": " .. count.n .. " " .. verb .. " " .. at
 end
 
--- Enemies seen (WARN, ex INC): "WARN: 3 enemies coming at OUR TUNNEL".
+-- Enemies seen (WARN, ex INC): "WARN: 3 enemies coming at OUR TUNNEL",
+-- "WARN: 2 enemies at ETUNNEL", "WARN: OUR RAMP clear".
 local function enemiesMessage(count, side, at)
   local verb = (side == ns.THEIRS) and " at " or " coming at "
   if not count then return "WARN: enemies" .. verb .. at end
+  if count.n == 0 then return "WARN: " .. at .. " clear" end
   if count.n == "all" then return "WARN: all enemies" .. verb .. at end
   if count.n == 1 then return "WARN: 1 enemy" .. verb .. at end
   return "WARN: " .. count.n .. " enemies" .. verb .. at
@@ -121,7 +139,7 @@ ns.ACTIONS = {
     flip = true,
   },
   {
-    key = "ATTACK", label = "ATTACK", icon = "attack", ping = ns.PING_ATTACK,
+    key = "ATTACK", label = "ATTACK", icon = "attack",
     side = ns.THEIRS,
     placeMsg = function(at) return "ATTACK: attack " .. at end,
     countMsg = function(count, at) return playersMessage("ATTACK", "attack", count, at) end,
@@ -132,9 +150,15 @@ ns.ACTIONS = {
     optional = true,         -- release after step 1 = ping our carrier
     msg = "FC: escort our carrier",
     meMsg = "FC: I have their flag, escort me",
-    places = { false, true, true, true, true, true },
-    -- CAP takes the flag room sector (top).
-    special = { [1] = { key = "CAP", label = "CAP", icon = "cap", msg = "CAP: our flag is home, cap now" } },
+    -- v0.9.1: a ring of 3 first (RING_FC). DEF opens the places (all six,
+    -- the flag room too: CAP left that ring); released at once, DEF is the
+    -- same as the center: escort our carrier, with the ping. TAKE and CAP
+    -- are emergencies, said by anyone: no ping.
+    choices = {
+      [1] = { key = "DEF", label = "DEF", icon = "def", places = true },
+      [2] = { key = "TAKE", label = "TAKE", icon = "take", msg = "TAKE: emergency, take their flag now" },
+      [3] = { key = "CAP", label = "CAP", icon = "cap", msg = "CAP: emergency, our flag is home, cap now" },
+    },
     placeMsg = function(at) return "FC: escort our carrier, " .. at end,
     mePlaceMsg = function(at) return "FC: I have their flag, escort me, " .. at end,
     flip = true,
@@ -148,11 +172,12 @@ ns.ACTIONS = {
   {
     -- WARN (renamed from INC on 04/12/2026): enemies coming, or seen when
     -- scouting. Same behaviour, same war horn icon.
-    key = "WARN", label = "WARN", icon = "inc", ping = ns.PING_WARN,
+    key = "WARN", label = "WARN", icon = "inc",
     side = ns.OURS,          -- quick alert at home; red = scouting their side
     placeMsg = function(at, side) return enemiesMessage(nil, side, at) end,
     countMsg = function(count, at, side) return enemiesMessage(count, side, at) end,
     flipInCounts = true,     -- the count ring's top sector changes side
+    zero = true,             -- 0 in the count ring: "WARN: OUR RAMP clear"
   },
 }
 
@@ -176,7 +201,7 @@ ns.UNDO_MSG = "Ignore my last call"
 --   views[base]  what a ring shows when it opens after base:
 --                { ring = r, center = node, nodes = { [i] = node } }
 --                node = { key, label, icon, side, big }
---   paths[path]  { action = a, place = p, side = s, count = c, flipped }
+--   paths[path]  { action = a, choice, place = p, side = s, count = c, flipped, noPing }
 function ns.BuildTree()
   local msgs, nexts, pings, meMsgs, views, paths = {}, {}, {}, {}, {}, {}
 
@@ -194,7 +219,7 @@ function ns.BuildTree()
     nexts[p] = ring
     local at = where(place, side)
     for slot, count in pairs(ns.COUNTS) do
-      if not (withFlip and slot == 1) then
+      if not (withFlip and slot == 1) and (action.zero or not count.zero) then
         local path = p .. "-" .. slot
         view.nodes[slot] = { key = count.key, label = count.key, count = true }
         msgs[path] = action.countMsg(count, at, side)
@@ -203,68 +228,86 @@ function ns.BuildTree()
     end
   end
 
+  -- Places ring after path base (an action, or FC > DEF), and what follows.
+  local function addPlaces(base, action)
+    nexts[base] = ns.RING_PLACES
+    local placesView = { ring = ns.RING_PLACES, nodes = {}, center = { key = action.key, icon = action.icon } }
+    views[base] = placesView
+
+    for slot, place in ipairs(ns.PLACES) do
+      local p = base .. "-" .. slot
+      local side = action.side
+      local at = where(place, side)
+      placesView.nodes[slot] = placeNode(place, side)
+      msgs[p] = action.placeMsg(at, side)
+      if action.mePlaceMsg then meMsgs[p] = action.mePlaceMsg(at) end
+      paths[p] = { action = action.key, choice = paths[base].choice, place = place.key, side = sideOf(place, side) }
+
+      if action.flip and not place.neutral then
+        -- Side ring: one big sector, the same place on the other side.
+        local flipSide = other(side)
+        local fp = p .. "-1"
+        nexts[p] = ns.RING_SIDE
+        views[p] = { ring = ns.RING_SIDE, center = placeNode(place, side),
+          nodes = { [1] = placeNode(place, flipSide, true) } }
+        views[p].nodes[1].key = "FLIP"
+        msgs[fp] = action.placeMsg(where(place, flipSide), flipSide)
+        if action.mePlaceMsg then meMsgs[fp] = action.mePlaceMsg(where(place, flipSide)) end
+        paths[fp] = { action = action.key, choice = paths[base].choice, place = place.key, side = flipSide, flipped = true }
+      elseif action.countMsg then
+        local withFlip = action.flipInCounts and not place.neutral
+        addCounts(p, ns.RING_COUNT, action, place, side, withFlip)
+        if withFlip then
+          local flipSide = other(side)
+          local fp = p .. "-1"
+          local node = placeNode(place, flipSide)
+          node.key = "FLIP"
+          views[p].nodes[1] = node
+          msgs[fp] = action.placeMsg(where(place, flipSide), flipSide)
+          paths[fp] = { action = action.key, place = place.key, side = flipSide, flipped = true }
+          addCounts(fp, ns.RING_COUNT2, action, place, flipSide, false)
+        end
+      end
+    end
+  end
+
   for a, action in ipairs(ns.ACTIONS) do
     local ap = "" .. a
     actionsView.nodes[a] = { key = action.key, label = action.label, icon = action.icon }
-    nexts[ap] = ns.RING_PLACES
     paths[ap] = { action = action.key }
     if action.optional then
       msgs[ap] = action.msg
       meMsgs[ap] = action.meMsg
     end
 
-    local placesView = { ring = ns.RING_PLACES, nodes = {}, center = { key = action.key, icon = action.icon } }
-    views[ap] = placesView
-
-    for slot, place in ipairs(ns.PLACES) do
-      local p = ap .. "-" .. slot
-      local special = action.special and action.special[slot]
-      if special then
-        placesView.nodes[slot] = { key = special.key, label = special.label, icon = special.icon }
-        msgs[p] = special.msg
-        paths[p] = { action = action.key, place = special.key }
-      elseif not action.places or action.places[slot] then
-        local side = action.side
-        local at = where(place, side)
-        placesView.nodes[slot] = placeNode(place, side)
-        msgs[p] = action.placeMsg(at, side)
-        if action.mePlaceMsg then meMsgs[p] = action.mePlaceMsg(at) end
-        paths[p] = { action = action.key, place = place.key, side = sideOf(place, side) }
-
-        if action.flip and not place.neutral then
-          -- Side ring: one big sector, the same place on the other side.
-          local flipSide = other(side)
-          local fp = p .. "-1"
-          nexts[p] = ns.RING_SIDE
-          views[p] = { ring = ns.RING_SIDE, center = placeNode(place, side),
-            nodes = { [1] = placeNode(place, flipSide, true) } }
-          views[p].nodes[1].key = "FLIP"
-          msgs[fp] = action.placeMsg(where(place, flipSide), flipSide)
-          if action.mePlaceMsg then meMsgs[fp] = action.mePlaceMsg(where(place, flipSide)) end
-          paths[fp] = { action = action.key, place = place.key, side = flipSide, flipped = true }
-        elseif action.countMsg then
-          local withFlip = action.flipInCounts and not place.neutral
-          addCounts(p, ns.RING_COUNT, action, place, side, withFlip)
-          if withFlip then
-            local flipSide = other(side)
-            local fp = p .. "-1"
-            local node = placeNode(place, flipSide)
-            node.key = "FLIP"
-            views[p].nodes[1] = node
-            msgs[fp] = action.placeMsg(where(place, flipSide), flipSide)
-            paths[fp] = { action = action.key, place = place.key, side = flipSide, flipped = true }
-            addCounts(fp, ns.RING_COUNT2, action, place, flipSide, false)
-          end
+    if action.choices then
+      -- FC (v0.9.1): DEF, TAKE, CAP first; DEF then opens the places.
+      nexts[ap] = ns.RING_FC
+      local choicesView = { ring = ns.RING_FC, nodes = {}, center = { key = action.key, icon = action.icon } }
+      views[ap] = choicesView
+      for slot, choice in pairs(action.choices) do
+        local cp = ap .. "-" .. slot
+        choicesView.nodes[slot] = { key = choice.key, label = choice.label, icon = choice.icon }
+        if choice.places then
+          msgs[cp] = action.msg
+          meMsgs[cp] = action.meMsg
+          paths[cp] = { action = action.key, choice = choice.key }
+          addPlaces(cp, action)
+        else
+          msgs[cp] = choice.msg
+          paths[cp] = { action = action.key, choice = choice.key, noPing = true }
         end
       end
+    else
+      addPlaces(ap, action)
     end
   end
 
-  -- Pings: the action's, except CAP (said by anyone, nobody to ping).
+  -- Pings: the action's (only the carriers have one), except the
+  -- emergencies said by anyone (TAKE, CAP).
   for path in pairs(msgs) do
     local a = tonumber(path:match("^(%d+)"))
-    local info = paths[path]
-    if info.place ~= "CAP" then pings[path] = ns.ACTIONS[a].ping end
+    if not paths[path].noPing then pings[path] = ns.ACTIONS[a].ping end
   end
   return { msgs = msgs, nexts = nexts, pings = pings, meMsgs = meMsgs, views = views, paths = paths }
 end
