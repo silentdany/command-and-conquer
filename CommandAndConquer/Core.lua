@@ -41,7 +41,7 @@ local function playerFullName()
   return name
 end
 
--- Automatic: /bg in a battleground, a whisper to yourself anywhere else
+-- Automatic: /bg in Warsong Gulch, a whisper to yourself anywhere else
 -- (practice). A saved test toggle stayed on in a BG once (17/11/2026), so
 -- there is no toggle any more.
 local function inBattleground()
@@ -49,24 +49,83 @@ local function inBattleground()
   return instanceType == "pvp"
 end
 
-local function currentPrefix()
-  if inBattleground() then return "/bg" end
+-- Which battleground (docs/recherche-arathi.md, section 4). The wheel only
+-- knows Warsong Gulch: in Arathi Basin it sent WSG calls (EFC, ramp...) to
+-- /bg (Dany, 19/12/2026). instanceID first, both sets since Forever runs
+-- the modern engine (Classic 489 / 529 / 30, modern 2106 / 2107), then the
+-- name (English and French clients), else Warsong Gulch as before.
+local BG_NAMES = { WSG = "Warsong Gulch", AB = "Arathi Basin", AV = "Alterac Valley" }
+local BG_BY_ID = { [489] = "WSG", [2106] = "WSG", [529] = "AB", [2107] = "AB", [30] = "AV" }
+local BG_BY_NAME = {
+  ["warsong gulch"] = "WSG", ["goulet des chanteguerres"] = "WSG",
+  ["arathi basin"] = "AB", ["bassin arathi"] = "AB",
+  ["alterac valley"] = "AV", ["vallée d'alterac"] = "AV", ["vallee d'alterac"] = "AV",
+}
+
+-- Values the game may hide from add-ons ("secret") are left out.
+local function readable(v)
+  if v == nil then return nil end
+  if issecretvalue then
+    local ok, secret = pcall(issecretvalue, v)
+    if not ok or secret then return nil end
+  end
+  return v
+end
+
+local function lookupName(name)
+  if type(name) ~= "string" or name == "" then return nil end
+  return BG_BY_NAME[name:lower()]
+end
+
+-- Returns the battleground key (WSG, AB, AV), how it was found, and what
+-- the game said (for the report). nil outside battlegrounds.
+local function currentBattleground()
+  if not inBattleground() then return nil end
+  local name, id
+  if GetInstanceInfo then
+    local info = { pcall(GetInstanceInfo) }
+    if info[1] then
+      name, id = readable(info[2]), readable(info[9])
+    end
+  end
+  local zone = GetRealZoneText and readable(GetRealZoneText())
+  local seen = ("instanceID %s, name %s, zone %s"):format(tostring(id), tostring(name), tostring(zone))
+  local key = type(id) == "number" and BG_BY_ID[id]
+  if key then return key, "instanceID", seen end
+  key = lookupName(name) or lookupName(zone)
+  if key then return key, "name", seen end
+  return "WSG", "unknown, Warsong Gulch by default", seen
+end
+ns.CurrentBattleground = currentBattleground
+
+-- Calls go to /bg only in Warsong Gulch, the one map the wheel knows.
+local function callsToBG()
+  return currentBattleground() == "WSG"
+end
+
+local function whisperPrefix()
   return "/w " .. playerFullName()
 end
 
-local lastPrefix
+local lastZone
 
 local function updatePrefix()
-  local prefix = currentPrefix()
-  if prefix == lastPrefix then return end
+  local bg, how, seen = currentBattleground()
+  local zone = bg or "none"
+  local prefix = bg == "WSG" and "/bg" or whisperPrefix()
+  if zone == lastZone then return end
   if not W:SetPrefix(prefix) then
     return false
   end
-  local wasBG = lastPrefix == "/bg"
-  lastPrefix = prefix
-  if prefix == "/bg" then
-    out("battleground: calls go to /bg.")
-    R:Add("zone", "entered a battleground")
+  local wasBG = lastZone ~= nil and lastZone ~= "none"
+  lastZone = zone
+  if bg then
+    R:Add("zone", "entered a battleground: %s (%s; %s)", BG_NAMES[bg], how, seen)
+  end
+  if bg == "WSG" then
+    out("Warsong Gulch: calls go to /bg.")
+  elseif bg then
+    out("%s: no wheel for this battleground yet, calls are whispered to you (practice), nothing goes to /bg.", BG_NAMES[bg])
   else
     out("outside battlegrounds: calls are whispered to you (practice).")
     if wasBG then R:Add("zone", "left the battleground, stats: %s", R:Summary()) end
@@ -212,7 +271,7 @@ W.OnClosed = function(result, msg, path)
   -- Rings shifted to stay on screen (or rects not readable), see Wheel.lua.
   local fit = W.send and W.send:GetAttribute("fit")
   if fit and fit ~= "" then extra = extra .. " [fit " .. fit:gsub("^ ", "") .. "]" end
-  R:Add("call", "%s %s: %s%s%s", inBattleground() and "BG" or "practice", result, tostring(msg),
+  R:Add("call", "%s %s: %s%s%s", callsToBG() and "BG" or "practice", result, tostring(msg),
     path and path ~= "" and (" (" .. path .. ")") or "", extra)
 end
 
@@ -224,7 +283,7 @@ local function help()
   out("hold your wheel key, flick toward an action, then a place, release to send.")
   out("To cancel, release with the cursor in the red ring around the wheel, at any step.")
   out("EFC and FC: release right after the action = ping the carrier (only the carriers are pinged). FC: DEF (places), TAKE or CAP. Optional steps: side (one big sector) and count (WARN: 0 = clear).")
-  out("In a battleground calls go to /bg; anywhere else they are whispered to you (practice).")
+  out("In Warsong Gulch calls go to /bg; anywhere else (other battlegrounds included) they are whispered to you (practice).")
   out("/cnc scale <0.6-2> : wheel size (default 1)")
   out("/cnc ping : turn the pings sent with calls on or off")
   out("/cnc exp [on|off|hover|undo|carrier] : experimental features")
@@ -235,8 +294,9 @@ local function help()
 end
 
 local function status()
-  out("v%s, calls go to: %s, size %.2f, pings %s", ns.VERSION, inBattleground() and "/bg" or "a whisper to you (practice)",
-    CnCDB.scale or 1, CnCDB.ping == false and "OFF" or "ON")
+  local bg = currentBattleground()
+  out("v%s, %s, calls go to: %s, size %.2f, pings %s", ns.VERSION, bg and BG_NAMES[bg] or "outside battlegrounds",
+    callsToBG() and "/bg" or "a whisper to you (practice)", CnCDB.scale or 1, CnCDB.ping == false and "OFF" or "ON")
   out("secure timers: %s", ns.timersOK == nil and "not tested" or (ns.timersOK and "OK" or "FAILED"))
   local list = {}
   for name in pairs(EXP_FEATURES) do list[#list + 1] = name .. (CnCDB.exp[name] and "+" or "-") end

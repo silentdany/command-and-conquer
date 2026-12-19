@@ -352,6 +352,43 @@ check(call({ 1, 3 }, { 6, 3 }) == "CAP: emergency, our flag is home, cap now", l
 check(lastMacro():match("^/w Elemente%-Venera CAP"), lastMacro())
 Emu.setBG(true)
 
+print("== 11b. Arathi Basin is not Warsong Gulch: no WSG calls in /bg")
+-- Dany, 19/12/2026: in Arathi the add-on still sent WSG calls to /bg.
+local function lastPrint() drain(); local e = log.print[#log.print]; return e and e[2] or "" end
+for _, bg in ipairs({
+  { 529, "Arathi Basin", "Arathi Basin" },     -- Classic instanceID
+  { 2107, "Arathi Basin", "Arathi Basin" },    -- modern instanceID
+  { 0, "Bassin Arathi", "Arathi Basin" },      -- French client, unknown ID: the name
+  { 99999, "Arathi Basin", "Arathi Basin" },   -- unknown ID, English name
+  { 30, "Alterac Valley", "Alterac Valley" },
+}) do
+  wait(1.1)
+  reset()
+  Emu.setBG(true, bg[1], bg[2])
+  check(ns.CurrentBattleground() ~= "WSG", bg[2] .. " " .. bg[1] .. " seen as " .. tostring(ns.CurrentBattleground()))
+  check(lastPrint():find(bg[3] .. ": no wheel for this battleground yet", 1, true), lastPrint())
+  check(call({ 1, 3 }, { 6, 3 }) == "CAP: emergency, our flag is home, cap now", lastChat())
+  check(lastMacro():match("^/w Elemente%-Venera CAP"), "whispered in " .. bg[2] .. ": " .. lastMacro())
+  Emu.setBG(true) -- back to Warsong Gulch
+  check(lastPrint():find("Warsong Gulch: calls go to /bg", 1, true), lastPrint())
+end
+for _, bg in ipairs({ { 489, "Warsong Gulch" }, { 2106, "Warsong Gulch" }, { 0, "Goulet des Chanteguerres" }, { 12345, "?" } }) do
+  wait(1.1)
+  Emu.setBG(false)
+  Emu.setBG(true, bg[1], bg[2])
+  check(ns.CurrentBattleground() == "WSG", bg[2] .. " " .. bg[1])
+  check(call({ 1, 3 }, { 6, 3 }) == "CAP: emergency, our flag is home, cap now", lastChat())
+  check(lastMacro():match("^/bg CAP"), "/bg in " .. bg[2] .. ": " .. lastMacro())
+end
+-- Into Arathi in combat: switched when the fight ends.
+wait(1.1)
+Emu.setCombat(true)
+Emu.setBG(true, 2107, "Arathi Basin")
+Emu.setCombat(false)
+check(call({ 1, 3 }, { 6, 3 }) and lastMacro():match("^/w "), "Arathi after combat: " .. lastMacro())
+Emu.setBG(true)
+check(call({ 1, 3 }, { 6, 3 }) and lastMacro():match("^/bg "), lastMacro())
+
 print("== 12. Every message fits a macro, every path has a view")
 local tree = ns.BuildTree()
 local total = 0

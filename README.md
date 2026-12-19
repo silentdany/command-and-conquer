@@ -8,8 +8,10 @@ Tout l'add-on est en anglais pour le moment.
 1. Tenir la touche de la roue : la roue s'ouvre sous le curseur.
 2. Étape 1, 5 cases en pentagone : **EFC** (leur porteur, en haut), **ATTACK** (haut droite), **FC** (notre porteur, bas droite), **DEF** (bas gauche), **WARN** (haut gauche, ex INC). Attaque à droite, défense à gauche, urgence en haut.
 3. Étape 2, les lieux en « pyramide », même disposition partout : salle du drapeau en haut, toit en haut à droite, rampe en bas à droite, mid en bas, cimetière (GY) en bas à gauche, tunnel en haut à gauche.
-4. Relâcher : le message part en /bg. Seuls les calls sur les porteurs (EFC, FC) ajoutent un ping (depuis la 0.9.1 : un ordre sur un lieu pinguait un ennemi au hasard).
+4. Relâcher : le message part en /bg (seulement au Goulet ; ailleurs, autres BG compris, il est chuchoté à soi-même, voir plus bas). Seuls les calls sur les porteurs (EFC, FC) ajoutent un ping (depuis la 0.9.1 : un ordre sur un lieu pinguait un ennemi au hasard).
 5. Annuler : relâcher avec le curseur dans l'**anneau rouge** autour de la roue, à n'importe quelle étape. Rien ne part (ni message, ni ping). L'anneau, discret, s'allume et grossit quand le curseur y entre.
+
+**Quel BG (0.9.2)** : l'add-on reconnaît le BG (instanceID Classic ou moderne, sinon le nom anglais ou français). La roue ne connaît que le Goulet : en Arathi ou en Alterac, rien ne part en /bg, les calls sont chuchotés à soi-même et le chat le dit (avant, la roue du Goulet envoyait ses calls en /bg en Arathi). Le rapport note l'instanceID lu en entrant, pour confirmer les IDs de Forever. Roue Arathi : voir [docs/recherche-arathi.md](docs/recherche-arathi.md).
 
 La roue s'ouvre sous le curseur, puis chaque anneau sur la case choisie ; près d'un bord de l'écran, l'anneau (le premier aussi, depuis la 0.8.2) s'ouvre décalé juste assez pour rester entier. Si une case se retrouve alors sous le curseur, elle n'est prise qu'après un vrai mouvement. Chaque décalage est noté dans le rapport (`[fit ...]`, ou `norect` si le jeu ne donne pas la position des cases).
 

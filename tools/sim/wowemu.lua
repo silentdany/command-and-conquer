@@ -20,6 +20,9 @@ Emu.W, Emu.H = 1365, 768       -- UIParent size (WoW: 768 units high)
 Emu.now = 0
 Emu.combat = false
 Emu.inBG = true
+-- Which battleground (GetInstanceInfo): Warsong Gulch unless a test says otherwise.
+Emu.bgID = 489
+Emu.bgName = "Warsong Gulch"
 Emu.cursorX, Emu.cursorY = 400, 300
 Emu.addonName = "CommandAndConquer"
 -- Functions the restricted environment exposes on top of Blizzard's list.
@@ -563,6 +566,11 @@ SOUNDKIT = { IG_MAINMENU_OPTION_CHECKBOX_ON = 856 }
 function PlaySound(id) emit("sound", id) end
 function InCombatLockdown() return Emu.combat end
 function IsInInstance() if Emu.inBG then return true, "pvp" end return false, "none" end
+function GetInstanceInfo()
+  if Emu.inBG then return Emu.bgName, "pvp", 0, "", 20, 0, false, Emu.bgID end
+  return "Elwynn Forest", "none", 0, "", 0, 0, false, 0
+end
+function GetRealZoneText() if Emu.inBG then return Emu.bgName end return "Elwynn Forest" end
 function GetTime() return Emu.now end
 function GetCursorPosition() return Emu.cursorX, Emu.cursorY end
 function GetBuildInfo() return "1.60.1", "70938", "sim", 16001 end
@@ -689,8 +697,11 @@ function Emu.setCombat(on)
   Emu.fire(on and "PLAYER_REGEN_DISABLED" or "PLAYER_REGEN_ENABLED")
 end
 
-function Emu.setBG(on)
+-- id and name: which battleground (Warsong Gulch when left out).
+function Emu.setBG(on, id, name)
   Emu.inBG = on
+  Emu.bgID = id or 489
+  Emu.bgName = name or "Warsong Gulch"
   Emu.fire("ZONE_CHANGED_NEW_AREA")
 end
 
