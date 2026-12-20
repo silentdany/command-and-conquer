@@ -2,6 +2,8 @@
 
 Note du 23/11/2026, pour préparer la roue Arathi Basin (AB) et le changement automatique de roue selon le BG.
 Rien n'est codé ici : ce sont des faits sourcés, une proposition de roue à valider par Dany, et un plan technique.
+
+> **Fait en 0.10 (20/12/2026)**, avec deux écarts par rapport à la proposition du § 3, pour garder les réflexes du Goulet (INC est devenu WARN le 04/12, avec un 0 = « clear » le 07/12) : WARN en haut à gauche comme au Goulet (son 0 remplace CLEAR), RETAKE en haut, HELP en bas à droite. Bases fixes « nord en haut » (question 2), icônes blanches, pas encore de couleur du propriétaire (question 3, à tester avec la sonde), touches directes par position, les mêmes sur les deux cartes (question 4). Changement de roue : les attributs de l'ancienne carte sont effacés puis ceux de la nouvelle écrits (`W:SetMap`, hors combat), plutôt que des attributs préfixés : les snippets sécurisés ne changent pas. Voir le README.
 Les sources sont en bas. Une ligne sans source fiable est marquée **à vérifier**.
 
 ## 1. Arathi Basin sur Forever

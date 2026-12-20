@@ -7,6 +7,7 @@ Usage, from the repo root:
     python3 tools/make_media.py package/icons.json   # everything
     python3 tools/make_media.py textures             # sectors, center, cancel ring (Pillow)
     python3 tools/make_media.py cancel               # cancel ring only (Pillow)
+    python3 tools/make_media.py icons package/icons.json st gm   # some icons only
     python3 tools/make_media.py png OUT_DIR          # PNG copies of Media/ (Pillow)
 
 Writes CommandAndConquer/Media/:
@@ -56,6 +57,12 @@ ICONS = {
     "zerg": "rally-the-troops",
     "help": "medical-pack",
     "cap": "trophy-cup",
+    # Arathi Basin bases (v0.10)
+    "st": "horse-head",
+    "gm": "gold-mine",
+    "bs": "anvil",
+    "lm": "axe-in-log",
+    "farm": "wheat",
 }
 LOCAL_ICONS = os.path.join(os.path.dirname(__file__), "icons")
 
@@ -196,15 +203,17 @@ def render_icon(svg):
     return img.resize((64, 64), Image.LANCZOS)
 
 
-def make_icons(icons_json):
+def make_icons(icons_json, only=None):
     data = json.load(open(icons_json))["icons"]
     for key, name in ICONS.items():
+        if only and key not in only:
+            continue
         body = data[name]["body"].replace('fill="currentColor"', 'fill="#fff"')
         svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" '
                f'width="64" height="64">{body}</svg>')
         save_tga(render_icon(svg), f"icons/{key}.tga")
     for file in sorted(os.listdir(LOCAL_ICONS)):
-        if file.endswith(".svg"):
+        if file.endswith(".svg") and not (only and file[:-4] not in only):
             svg = open(os.path.join(LOCAL_ICONS, file)).read()
             save_tga(render_icon(svg), f"icons/{file[:-4]}.tga")
 
@@ -234,6 +243,8 @@ def main():
             make_sectors(n)
         make_center()
         make_cancel_ring()
+    elif args[:1] == ["icons"] and len(args) >= 3:
+        make_icons(args[1], set(args[2:]))
     elif args == ["cancel"]:
         make_cancel_ring()
     elif len(args) == 1:

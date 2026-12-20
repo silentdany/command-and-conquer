@@ -98,9 +98,17 @@ local function currentBattleground()
 end
 ns.CurrentBattleground = currentBattleground
 
--- Calls go to /bg only in Warsong Gulch, the one map the wheel knows.
+-- A wheel for Warsong Gulch and one for Arathi Basin (v0.10). In those,
+-- calls go to /bg; anywhere else (Alterac included) they are whispered to
+-- you, with the practice wheel chosen by /cnc map (Warsong Gulch first).
+local function wheelFor(bg)
+  if bg and ns.MAPS[bg] then return bg, true end
+  return CnCDB.practiceMap or "WSG", false
+end
+
 local function callsToBG()
-  return currentBattleground() == "WSG"
+  local _, toBG = wheelFor(currentBattleground())
+  return toBG
 end
 
 local function whisperPrefix()
@@ -109,25 +117,28 @@ end
 
 local lastZone
 
-local function updatePrefix()
+-- force: the practice wheel changed (/cnc map).
+local function updatePrefix(force)
   local bg, how, seen = currentBattleground()
-  local zone = bg or "none"
-  local prefix = bg == "WSG" and "/bg" or whisperPrefix()
-  if zone == lastZone then return end
-  if not W:SetPrefix(prefix) then
+  local map, toBG = wheelFor(bg)
+  local zone = (bg or "none") .. ":" .. map
+  if zone == lastZone and not force then return end
+  local prefix = toBG and "/bg" or whisperPrefix()
+  if not (W:SetMap(map) and W:SetPrefix(prefix)) then
     return false
   end
-  local wasBG = lastZone ~= nil and lastZone ~= "none"
+  local wasBG = lastZone ~= nil and not lastZone:find("^none:")
   lastZone = zone
   if bg then
-    R:Add("zone", "entered a battleground: %s (%s; %s)", BG_NAMES[bg], how, seen)
+    R:Add("zone", "entered a battleground: %s (%s; %s), wheel %s", BG_NAMES[bg], how, seen, map)
   end
-  if bg == "WSG" then
-    out("Warsong Gulch: calls go to /bg.")
+  if toBG then
+    out("%s: %s wheel, calls go to /bg.", BG_NAMES[bg], ns.MAPS[map].name)
   elseif bg then
-    out("%s: no wheel for this battleground yet, calls are whispered to you (practice), nothing goes to /bg.", BG_NAMES[bg])
+    out("%s: no wheel for this battleground yet, calls are whispered to you (practice, %s wheel), nothing goes to /bg.",
+      BG_NAMES[bg], ns.MAPS[map].name)
   else
-    out("outside battlegrounds: calls are whispered to you (practice).")
+    out("outside battlegrounds: calls are whispered to you (practice, %s wheel, /cnc map to change).", ns.MAPS[map].name)
     if wasBG then R:Add("zone", "left the battleground, stats: %s", R:Summary()) end
   end
   return true
@@ -271,7 +282,7 @@ W.OnClosed = function(result, msg, path)
   -- Rings shifted to stay on screen (or rects not readable), see Wheel.lua.
   local fit = W.send and W.send:GetAttribute("fit")
   if fit and fit ~= "" then extra = extra .. " [fit " .. fit:gsub("^ ", "") .. "]" end
-  R:Add("call", "%s %s: %s%s%s", callsToBG() and "BG" or "practice", result, tostring(msg),
+  R:Add("call", "%s %s %s: %s%s%s", callsToBG() and "BG" or "practice", W.map or "?", result, tostring(msg),
     path and path ~= "" and (" (" .. path .. ")") or "", extra)
 end
 
@@ -283,7 +294,9 @@ local function help()
   out("hold your wheel key, flick toward an action, then a place, release to send.")
   out("To cancel, release with the cursor in the red ring around the wheel, at any step.")
   out("EFC and FC: release right after the action = ping the carrier (only the carriers are pinged). FC: DEF (places), TAKE or CAP. Optional steps: side (one big sector) and count (WARN: 0 = clear).")
-  out("In Warsong Gulch calls go to /bg; anywhere else (other battlegrounds included) they are whispered to you (practice).")
+  out("Warsong Gulch and Arathi Basin each have their wheel, picked when you enter: calls go to /bg. Anywhere else they are whispered to you (practice).")
+  out("Arathi Basin: RETAKE, ATTACK, HELP, DEF, WARN, then the base (as on the map, north up), then an optional count.")
+  out("/cnc map wsg|ab : practice wheel outside battlegrounds")
   out("/cnc scale <0.6-2> : wheel size (default 1)")
   out("/cnc ping : turn the pings sent with calls on or off")
   out("/cnc exp [on|off|hover|undo|carrier] : experimental features")
@@ -295,8 +308,9 @@ end
 
 local function status()
   local bg = currentBattleground()
-  out("v%s, %s, calls go to: %s, size %.2f, pings %s", ns.VERSION, bg and BG_NAMES[bg] or "outside battlegrounds",
-    callsToBG() and "/bg" or "a whisper to you (practice)", CnCDB.scale or 1, CnCDB.ping == false and "OFF" or "ON")
+  local map = wheelFor(bg)
+  out("v%s, %s, %s wheel, calls go to: %s, size %.2f, pings %s", ns.VERSION, bg and BG_NAMES[bg] or "outside battlegrounds",
+    ns.MAPS[map].name, callsToBG() and "/bg" or "a whisper to you (practice)", CnCDB.scale or 1, CnCDB.ping == false and "OFF" or "ON")
   out("secure timers: %s", ns.timersOK == nil and "not tested" or (ns.timersOK and "OK" or "FAILED"))
   local list = {}
   for name in pairs(EXP_FEATURES) do list[#list + 1] = name .. (CnCDB.exp[name] and "+" or "-") end
@@ -305,7 +319,7 @@ local function status()
     tostring(CnCDB.carriers.enemy), tostring(CnCDB.carriers.friend))
   for _, b in ipairs(BINDINGS) do
     local keys = { GetBindingKey(b.name) }
-    local what = b.action and (" (" .. ns.ACTIONS[b.action].label .. ")") or ""
+    local what = b.action and (" (" .. ns.MAPS[W.map or "WSG"].actions[b.action].label .. ")") or ""
     if #keys > 0 then out("  %s%s: %s", _G["BINDING_NAME_" .. b.name], what, table.concat(keys, ", ")) end
   end
 end
@@ -391,6 +405,22 @@ SlashCmdList.COMMANDANDCONQUER = function(input)
     local lines = CnCDB.report and CnCDB.report.lines or {}
     out("report: %d lines, this session: %s.", #lines, R:Summary())
     out("saved at logout or /reload; tools/update-cnc.bat copies it to the clipboard. /cnc report clear to empty it.")
+  elseif cmd == "map" then
+    local key = arg:upper()
+    if not ns.MAPS[key] then
+      out("usage: /cnc map wsg|ab (practice wheel outside battlegrounds, now %s)", ns.MAPS[CnCDB.practiceMap or "WSG"].name)
+      return
+    end
+    if InCombatLockdown() then
+      out("can't change the wheel in combat.")
+      return
+    end
+    CnCDB.practiceMap = key
+    if currentBattleground() and callsToBG() then
+      out("practice wheel: %s (used outside battlegrounds; here the battleground picks the wheel).", ns.MAPS[key].name)
+    else
+      updatePrefix(true)
+    end
   elseif cmd == "status" then
     status()
   elseif cmd == "timers" then

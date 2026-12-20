@@ -352,44 +352,150 @@ check(call({ 1, 3 }, { 6, 3 }) == "CAP: emergency, our flag is home, cap now", l
 check(lastMacro():match("^/w Elemente%-Venera CAP"), lastMacro())
 Emu.setBG(true)
 
-print("== 11b. Arathi Basin is not Warsong Gulch: no WSG calls in /bg")
+print("== 11b. Which battleground: Arathi Basin gets its own wheel")
 -- Dany, 19/12/2026: in Arathi the add-on still sent WSG calls to /bg.
+local R7 = W.rings[ns.RING_AB_PLACES]
 local function lastPrint() drain(); local e = log.print[#log.print]; return e and e[2] or "" end
+local AB_WARN = "WARN: 3 enemies coming at BLACKSMITH"
 for _, bg in ipairs({
-  { 529, "Arathi Basin", "Arathi Basin" },     -- Classic instanceID
-  { 2107, "Arathi Basin", "Arathi Basin" },    -- modern instanceID
-  { 0, "Bassin Arathi", "Arathi Basin" },      -- French client, unknown ID: the name
-  { 99999, "Arathi Basin", "Arathi Basin" },   -- unknown ID, English name
-  { 30, "Alterac Valley", "Alterac Valley" },
+  { 529, "Arathi Basin" },     -- Classic instanceID
+  { 2107, "Arathi Basin" },    -- modern instanceID
+  { 0, "Bassin Arathi" },      -- French client, unknown ID: the name
+  { 99999, "Arathi Basin" },   -- unknown ID, English name
 }) do
   wait(1.1)
   reset()
   Emu.setBG(true, bg[1], bg[2])
-  check(ns.CurrentBattleground() ~= "WSG", bg[2] .. " " .. bg[1] .. " seen as " .. tostring(ns.CurrentBattleground()))
-  check(lastPrint():find(bg[3] .. ": no wheel for this battleground yet", 1, true), lastPrint())
-  check(call({ 1, 3 }, { 6, 3 }) == "CAP: emergency, our flag is home, cap now", lastChat())
-  check(lastMacro():match("^/w Elemente%-Venera CAP"), "whispered in " .. bg[2] .. ": " .. lastMacro())
+  check(ns.CurrentBattleground() == "AB", bg[2] .. " " .. bg[1] .. " seen as " .. tostring(ns.CurrentBattleground()))
+  check(W.map == "AB", "wheel " .. tostring(W.map))
+  check(lastPrint():find("Arathi Basin: Arathi Basin wheel, calls go to /bg.", 1, true), lastPrint())
+  check(call({ 1, 5 }, { 7, 1 }, { 4, 4 }) == AB_WARN, lastChat())
+  check(lastMacro() == "/bg " .. AB_WARN, "AB call in /bg, no ping: " .. lastMacro())
   Emu.setBG(true) -- back to Warsong Gulch
-  check(lastPrint():find("Warsong Gulch: calls go to /bg", 1, true), lastPrint())
+  check(W.map == "WSG" and lastPrint():find("Warsong Gulch: Warsong Gulch wheel, calls go to /bg", 1, true), lastPrint())
 end
+-- Alterac: no wheel, nothing to /bg.
+wait(1.1)
+Emu.setBG(true, 30, "Alterac Valley")
+check(ns.CurrentBattleground() == "AV" and W.map == "WSG", tostring(W.map))
+check(lastPrint():find("Alterac Valley: no wheel for this battleground yet", 1, true), lastPrint())
+check(call({ 1, 3 }, { 6, 3 }) == "CAP: emergency, our flag is home, cap now", lastChat())
+check(lastMacro():match("^/w Elemente%-Venera CAP"), "whispered in Alterac: " .. lastMacro())
 for _, bg in ipairs({ { 489, "Warsong Gulch" }, { 2106, "Warsong Gulch" }, { 0, "Goulet des Chanteguerres" }, { 12345, "?" } }) do
   wait(1.1)
   Emu.setBG(false)
   Emu.setBG(true, bg[1], bg[2])
-  check(ns.CurrentBattleground() == "WSG", bg[2] .. " " .. bg[1])
+  check(ns.CurrentBattleground() == "WSG" and W.map == "WSG", bg[2] .. " " .. bg[1])
   check(call({ 1, 3 }, { 6, 3 }) == "CAP: emergency, our flag is home, cap now", lastChat())
   check(lastMacro():match("^/bg CAP"), "/bg in " .. bg[2] .. ": " .. lastMacro())
 end
--- Into Arathi in combat: switched when the fight ends.
+-- Into Arathi in combat: the wheel changes when the fight ends.
 wait(1.1)
 Emu.setCombat(true)
 Emu.setBG(true, 2107, "Arathi Basin")
+check(W.map == "WSG", "no change in combat")
 Emu.setCombat(false)
-check(call({ 1, 3 }, { 6, 3 }) and lastMacro():match("^/w "), "Arathi after combat: " .. lastMacro())
+check(W.map == "AB", "Arathi after combat")
+check(call({ 1, 5 }, { 7, 1 }, { 4, 4 }) == AB_WARN and lastMacro() == "/bg " .. AB_WARN, lastMacro())
+
+print("== 11c. Arathi Basin wheel: actions, bases, counts")
+local abTree = W.trees.AB
+local function abCall(keys, want)
+  local path = assert(ns.PathFromKeys(abTree, keys), keys)
+  local steps, base = {}, ""
+  for idx in path:gmatch("%d+") do
+    steps[#steps + 1] = { abTree.views[base].ring, tonumber(idx) }
+    base = (base == "") and idx or (base .. "-" .. idx)
+  end
+  wait(1.1)
+  local got = call((table.unpack or unpack)(steps))
+  check(got == want, keys .. " -> " .. tostring(got))
+  check(lastMacro() == "/bg " .. want, lastMacro())
+end
+-- Step 1: RETAKE top, ATTACK top right, HELP bottom right, DEF bottom left, WARN top left.
+for i, key in ipairs({ "RETAKE", "ATTACK", "HELP", "DEF", "WARN" }) do
+  check(abTree.views[""].nodes[i].key == key, "AB action " .. i)
+end
+-- Step 2: the bases as on the map, north up.
+for i, key in ipairs({ "BS", "GM", "FARM", "LM", "ST" }) do
+  check(abTree.views["1"].nodes[i].key == key and abTree.views["1"].nodes[i].side == "neutral", "AB base " .. i)
+end
+check(abTree.views["1"].ring == ns.RING_AB_PLACES and R7.nodes[5] and not R7.nodes[6], "5 bases on ring 7")
+abCall("RETAKE > LM", "RETAKE: they are capping LUMBER MILL, retake it now")
+abCall("RETAKE > LM > 2", "RETAKE: 2 retake LUMBER MILL now")
+abCall("ATTACK > GM", "ATTACK: go take GOLD MINE")
+abCall("ATTACK > GM > ALL", "ATTACK: everyone go take GOLD MINE")
+abCall("ATTACK > GM > 5", "ATTACK: 5 go take GOLD MINE")
+abCall("HELP > FARM", "HELP: fighting at FARM, need help")
+abCall("HELP > FARM > 2", "HELP: need 2 more at FARM")
+abCall("HELP > FARM > ALL", "HELP: everyone come to FARM")
+abCall("DEF > ST", "DEF: defend STABLES")
+abCall("DEF > ST > 1", "DEF: 1 defend STABLES")
+abCall("WARN > BS", "WARN: enemies coming at BLACKSMITH")
+abCall("WARN > BS > 1", "WARN: 1 enemy coming at BLACKSMITH")
+abCall("WARN > BS > ALL", "WARN: all enemies coming at BLACKSMITH")
+abCall("WARN > BS > 0", "WARN: BLACKSMITH clear")
+check(not ns.PathFromKeys(abTree, "DEF > ST > 0"), "0 only on WARN")
+-- Centers send nothing on the bases ring, a base alone on the count ring.
+wait(1.1)
+check(call({ 1, 4 }, { 7, 0 }) == nil, "bases ring center: nothing")
+check(call({ 1, 4 }, { 7, 5 }, { 4, 0 }) == "DEF: defend STABLES", lastChat())
+-- Release in the red ring: nothing.
+wait(1.1)
+local before = #Emu.macros
+open(); moveTo(W.rings[1].nodes[2]); moveTo(R7.nodes[2])
+check(send:GetAttribute("msg") == "ATTACK: go take GOLD MINE", "picked before cancelling")
+local cx, cy = Emu.centerOf(W.rings[4])
+Emu.mouse(cx + 240, cy); frameStep(); release()
+check(#Emu.macros == before and send:GetAttribute("result") == "cancel", "cancel ring in AB")
+-- Direct keys are positional: key 1 (CTRL-TAB) opens RETAKE's bases.
+wait(1.1)
+open("CTRL-TAB"); moveTo(R7.nodes[4]); release("CTRL-TAB")
+check(lastChat() == "RETAKE: they are capping LUMBER MILL, retake it now", lastChat())
+wait(1.1)
+open("SHIFT-TAB"); moveTo(R7.nodes[1]); moveTo(W.rings[4].nodes[5]); release("SHIFT-TAB")
+check(lastChat() == "WARN: BLACKSMITH clear", "key 5 = WARN on both maps: " .. tostring(lastChat()))
+-- Nothing of the Warsong Gulch wheel is left in the secure attributes.
+for path in pairs(W.trees.WSG.msgs) do
+  local want = abTree.msgs[path]
+  check(send:GetAttribute("m" .. path) == want, "attribute m" .. path)
+  check(send:GetAttribute("p" .. path) == nil, "no ping in AB: " .. path)
+end
+for path in pairs(W.trees.WSG.meMsgs) do check(send:GetAttribute("m!" .. path) == nil, "m!" .. path) end
+for path in pairs(W.trees.WSG.nexts) do check(send:GetAttribute("next-" .. path) == abTree.nexts[path], "next-" .. path) end
+-- Back to Warsong Gulch: its messages and pings are back.
 Emu.setBG(true)
-check(call({ 1, 3 }, { 6, 3 }) and lastMacro():match("^/bg "), lastMacro())
+for path, msg in pairs(W.trees.WSG.msgs) do check(send:GetAttribute("m" .. path) == msg, "WSG m" .. path) end
+check(send:GetAttribute("p1") ~= nil, "EFC ping back")
+for path in pairs(abTree.msgs) do
+  if not W.trees.WSG.msgs[path] then check(send:GetAttribute("m" .. path) == nil, "AB left: " .. path) end
+end
+
+print("== 11d. /cnc map: practice wheel outside battlegrounds")
+wait(1.1)
+Emu.setBG(false)
+SlashCmdList.COMMANDANDCONQUER("map ab")
+check(W.map == "AB" and CnCDB.practiceMap == "AB", tostring(W.map))
+check(call({ 1, 5 }, { 7, 1 }, { 4, 4 }) == AB_WARN, lastChat())
+check(lastMacro() == "/w Elemente-Venera " .. AB_WARN, lastMacro())
+Emu.setBG(true) -- Warsong Gulch picks its wheel whatever the practice wheel
+check(W.map == "WSG", "WSG in WSG")
+SlashCmdList.COMMANDANDCONQUER("map wsg")
+check(W.map == "WSG" and CnCDB.practiceMap == "WSG", "practice wheel back to WSG")
+SlashCmdList.COMMANDANDCONQUER("map xyz")
+check(lastPrint():find("usage: /cnc map", 1, true), lastPrint())
+Emu.setCombat(true)
+SlashCmdList.COMMANDANDCONQUER("map ab")
+check(CnCDB.practiceMap == "WSG" and lastPrint():find("in combat", 1, true), "no change in combat")
+Emu.setCombat(false)
 
 print("== 12. Every message fits a macro, every path has a view")
+for path, msg in pairs(ns.BuildTree("AB").msgs) do
+  check(#("/bg " .. msg) < 255, "AB " .. path)
+  check(msg:match("^%u+: "), "abbreviation first: " .. msg)
+  check(not msg:find("OUR ") and not msg:find("FLAG"), "no WSG word in AB: " .. msg)
+end
+for path, r in pairs(ns.BuildTree("AB").nexts) do check(ns.BuildTree("AB").views[path].ring == r, "AB view " .. path) end
 local tree = ns.BuildTree()
 local total = 0
 for path, msg in pairs(tree.msgs) do
@@ -592,7 +698,9 @@ local lines = CnCDB.report.lines
 local joined = table.concat(lines, "\n")
 check(joined:find("%[selftest%] secure timers OK"), "self-test noted")
 check(joined:find("UnitIsUnit=false"), "secure env noted")
-check(joined:find("%[call%] BG sent"), "calls noted")
+check(joined:find("%[call%] BG WSG sent"), "calls noted")
+check(joined:find("%[call%] BG AB sent: WARN"), "Arathi calls noted")
+check(joined:find("%[zone%] entered a battleground: Arathi Basin %(instanceID; instanceID 529"), "Arathi entry noted with its ID")
 check(CnCDB.report.stats.blocked == nil, "nothing blocked")
 
 print("== 21. Debug mode does not break anything")

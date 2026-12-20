@@ -19,6 +19,11 @@ by Lorc, Delapouite and contributors, under
 | `help.tga` | medical-pack |
 | `cap.tga` | trophy-cup |
 | `mid.tga` | contract, with a dot added at the center |
+| `st.tga` (Arathi: Stables) | horse-head |
+| `gm.tga` (Arathi: Gold Mine) | gold-mine |
+| `bs.tga` (Arathi: Blacksmith) | anvil |
+| `lm.tga` (Arathi: Lumber Mill) | axe-in-log |
+| `farm.tga` (Arathi: Farm) | wheat |
 
 The place icons `fr.tga`, `roof.tga`, `ramp.tga`, `tunnel.tga` and `gy.tga`
 were drawn for this add-on (sources in `tools/icons/*.svg`). All icons are converted to white 64x64 TGA files by

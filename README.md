@@ -1,9 +1,9 @@
 # Command & Conquer
 
-Add-on WoW: Forever (interface 16001) pour lancer des calls en Warsong Gulch avec une roue radiale.
+Add-on WoW: Forever (interface 16001) pour lancer des calls en Warsong Gulch et en Arathi Basin avec une roue radiale.
 Tout l'add-on est en anglais pour le moment.
 
-**Geste : tenir la touche, glisser, relâcher.** Version 0.9.1 (retours de jeu de Dany du 04/12 puis du 07/12/2026, sur la refonte 0.8 du 19/11) : tout tourne autour des deux porteurs, plus des ordres très simples.
+**Geste : tenir la touche, glisser, relâcher.** Version 0.10.0 (roue Arathi Basin, 20/12/2026 ; Goulet : retours de jeu de Dany du 04/12 puis du 07/12/2026, sur la refonte 0.8 du 19/11) : tout tourne autour des deux porteurs, plus des ordres très simples.
 
 1. Tenir la touche de la roue : la roue s'ouvre sous le curseur.
 2. Étape 1, 5 cases en pentagone : **EFC** (leur porteur, en haut), **ATTACK** (haut droite), **FC** (notre porteur, bas droite), **DEF** (bas gauche), **WARN** (haut gauche, ex INC). Attaque à droite, défense à gauche, urgence en haut.
@@ -11,7 +11,25 @@ Tout l'add-on est en anglais pour le moment.
 4. Relâcher : le message part en /bg (seulement au Goulet ; ailleurs, autres BG compris, il est chuchoté à soi-même, voir plus bas). Seuls les calls sur les porteurs (EFC, FC) ajoutent un ping (depuis la 0.9.1 : un ordre sur un lieu pinguait un ennemi au hasard).
 5. Annuler : relâcher avec le curseur dans l'**anneau rouge** autour de la roue, à n'importe quelle étape. Rien ne part (ni message, ni ping). L'anneau, discret, s'allume et grossit quand le curseur y entre.
 
-**Quel BG (0.9.2)** : l'add-on reconnaît le BG (instanceID Classic ou moderne, sinon le nom anglais ou français). La roue ne connaît que le Goulet : en Arathi ou en Alterac, rien ne part en /bg, les calls sont chuchotés à soi-même et le chat le dit (avant, la roue du Goulet envoyait ses calls en /bg en Arathi). Le rapport note l'instanceID lu en entrant, pour confirmer les IDs de Forever. Roue Arathi : voir [docs/recherche-arathi.md](docs/recherche-arathi.md).
+**Quel BG** : l'add-on reconnaît le BG en entrant (instanceID Classic ou moderne, sinon le nom anglais ou français) et prend la roue qui va avec : Goulet ou Arathi (0.10). Dans les deux, les calls partent en /bg. En Alterac (pas encore de roue), rien ne part en /bg : les calls sont chuchotés à soi-même et le chat le dit. Hors BG, `/cnc map wsg|ab` choisit la roue d'entraînement. Le rapport note l'instanceID lu en entrant, pour confirmer les IDs de Forever.
+
+### Roue Arathi Basin (0.10)
+
+Pas de drapeau à porter : ni EFC, ni FC, ni côté (une base change de main pendant la partie, son icône reste blanche). Mêmes réflexes qu'au Goulet : ATTACK en haut à droite, DEF en bas à gauche, WARN en haut à gauche (avec son 0 = « clear »), donc les touches directes 2, 4 et 5 font la même chose sur les deux cartes.
+
+1. Étape 1 : **RETAKE** en haut (ils sont en train de la prendre), **ATTACK** haut droite, **HELP** bas droite (on se bat à une base, venez), **DEF** bas gauche, **WARN** haut gauche.
+2. Étape 2, les 5 bases placées comme sur la carte, nord en haut pour les deux factions (comme la minicarte) : **BS** en haut (le centre est la zone morte), **GM** haut droite (NE), **FARM** bas droite (SE), **LM** bas gauche (SO), **ST** haut gauche (NO).
+3. Étape optionnelle : le nombre (ALL, 1, 2, 3, 5 ; WARN : 0 = clear). Aucun ping (pas de porteur).
+
+| Action | Base | Avec un nombre |
+|---|---|---|
+| RETAKE | `RETAKE: they are capping LUMBER MILL, retake it now` | `RETAKE: 2 retake LUMBER MILL now` |
+| ATTACK | `ATTACK: go take GOLD MINE` | `ATTACK: 3 go take GOLD MINE`, `ATTACK: everyone go take GOLD MINE` |
+| HELP | `HELP: fighting at FARM, need help` | `HELP: need 2 more at FARM`, `HELP: everyone come to FARM` |
+| DEF | `DEF: defend STABLES` | `DEF: 2 defend STABLES` |
+| WARN | `WARN: enemies coming at BLACKSMITH` | `WARN: 3 enemies coming at BLACKSMITH`, **0** : `WARN: BLACKSMITH clear` |
+
+Détails et sources : [docs/recherche-arathi.md](docs/recherche-arathi.md).
 
 La roue s'ouvre sous le curseur, puis chaque anneau sur la case choisie ; près d'un bord de l'écran, l'anneau (le premier aussi, depuis la 0.8.2) s'ouvre décalé juste assez pour rester entier. Si une case se retrouve alors sous le curseur, elle n'est prise qu'après un vrai mouvement. Chaque décalage est noté dans le rapport (`[fit ...]`, ou `norect` si le jeu ne donne pas la position des cases).
 

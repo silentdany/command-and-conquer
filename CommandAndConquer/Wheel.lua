@@ -41,6 +41,7 @@ local RINGS = {
   { n = 6, outer = 150, icon = 40, hit = 52, center = true }, -- 4 counts
   { n = 6, outer = 150, icon = 40, hit = 52, center = true }, -- 5 counts after a side change
   { n = 3, outer = 150, icon = 52, hit = 66, center = true }, -- 6 FC: DEF, TAKE, CAP (v0.9.1)
+  { n = 5, outer = 165, icon = 44, hit = 56, center = true }, -- 7 Arathi Basin: the 5 bases (v0.10)
 }
 W.RINGS = RINGS
 local INNER_RATIO = 0.32 -- inner radius / outer radius, baked in the textures
@@ -569,15 +570,15 @@ function W:Build()
     send:SetAttribute("n-" .. r, RINGS[r].n)
   end
 
-  -- Message table, as attributes the secure snippets can read.
-  -- Direct keys click with "P1" to "P5": position on the first ring.
-  for a in ipairs(ns.ACTIONS) do
+  -- Direct keys click with "P1" to "P5": position on the first ring, the
+  -- same on every map (each has 5 actions).
+  for a = 1, 5 do
     send:SetAttribute("preset-P" .. a, a)
   end
-  local tree = ns.BuildTree()
-  for path, msg in pairs(tree.msgs) do send:SetAttribute("m" .. path, msg) end
-  for path, msg in pairs(tree.meMsgs) do send:SetAttribute("m!" .. path, msg) end
-  for path, ring in pairs(tree.nexts) do send:SetAttribute("next-" .. path, ring) end
+  -- Every map's tree, built once. The message table of the current map is
+  -- written as attributes the secure snippets read (W:SetMap).
+  local trees = {}
+  for _, key in ipairs(ns.MAP_ORDER) do trees[key] = ns.BuildTree(key) end
   send:SetAttribute("pings", true)
 
   header:SetFrameRef("send", send)
@@ -637,9 +638,47 @@ function W:Build()
 
   self.header, self.screen, self.root, self.send = header, screen, root, send
   self.rings, self.preview, self.toast, self.timers = rings, preview, toast, timers
-  self.tree, self.tester = tree, tester
-  self:ApplyPings({})
+  self.trees, self.tester = trees, tester
+  self.pingOpts = {}
   self.built = true
+  self:SetMap("WSG")
+end
+
+-- Switches the wheel to another map (a key of ns.MAPS). Out of combat only:
+-- the old map's attributes are all removed, then the new ones written, so
+-- nothing of the old wheel can be sent.
+function W:SetMap(key)
+  if InCombatLockdown() then return false end
+  local tree = self.trees[key]
+  if not tree then return false end
+  if self.tree == tree then return true end
+  local send = self.send
+  if self.root:IsShown() then
+    -- Open while the map changes (should not happen out of combat): close.
+    self.root:Hide()
+    send:SetAttribute("msg", "")
+    send:SetAttribute("result", "none")
+    send:SetAttribute("state", "closed")
+  end
+  local old = self.tree
+  if old then
+    for path in pairs(old.msgs) do
+      send:SetAttribute("m" .. path, nil)
+      send:SetAttribute("p" .. path, nil)
+    end
+    for path in pairs(old.meMsgs) do
+      send:SetAttribute("m!" .. path, nil)
+      send:SetAttribute("p!" .. path, nil)
+    end
+    for path in pairs(old.nexts) do send:SetAttribute("next-" .. path, nil) end
+  end
+  for path, msg in pairs(tree.msgs) do send:SetAttribute("m" .. path, msg) end
+  for path, msg in pairs(tree.meMsgs) do send:SetAttribute("m!" .. path, msg) end
+  for path, ring in pairs(tree.nexts) do send:SetAttribute("next-" .. path, ring) end
+  self.tree, self.map = tree, key
+  self.shownBase, self.shownStep = nil, nil
+  self:ApplyPings(self.pingOpts)
+  return true
 end
 
 ---------------------------------------------------------------------------
@@ -649,6 +688,7 @@ end
 -- Ping lines for every path. opts: enemyUnit, friendUnit (experimental).
 function W:ApplyPings(opts)
   if InCombatLockdown() then return false end
+  self.pingOpts = opts or {}
   local send = self.send
   for path in pairs(self.tree.msgs) do
     send:SetAttribute("p" .. path, ns.PingLine(self.tree.pings[path], opts))

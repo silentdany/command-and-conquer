@@ -41,12 +41,15 @@
 --   "EFC: their flag carrier is at OUR RAMP", "DEF: 3 defend OUR FLAG ROOM",
 --   "ATTACK: everyone attack EROOF" (their side: E + place, v0.9.1).
 --
+-- Arathi Basin (v0.10, 20/12/2026): a second wheel, ns.MAPS.AB, picked
+-- by the battleground (Core.lua). See the AB section below.
+--
 -- This file is plain data plus pure functions: the add-on reads it, the
 -- offline simulation and the training web page run the very same file.
 
 local _, ns = ...
 
-ns.VERSION = "0.9.2"
+ns.VERSION = "0.10.0"
 
 -- Ring indices (see RINGS in Wheel.lua).
 ns.RING_ACTIONS = 1
@@ -55,6 +58,7 @@ ns.RING_SIDE = 3
 ns.RING_COUNT = 4
 ns.RING_COUNT2 = 5 -- count ring opened after a side change (WARN)
 ns.RING_FC = 6     -- FC: DEF, TAKE, CAP (v0.9.1)
+ns.RING_AB_PLACES = 7 -- Arathi Basin: the 5 bases (v0.10)
 
 ns.OURS, ns.THEIRS, ns.NEUTRAL = "ours", "theirs", "neutral"
 
@@ -181,6 +185,75 @@ ns.ACTIONS = {
   },
 }
 
+---------------------------------------------------------------------------
+-- Arathi Basin (v0.10, from docs/recherche-arathi.md, 20/12/2026)
+--
+-- No flag to carry: no EFC, FC, CAP, no side (a base changes hands during
+-- the game, so its icon stays white and the message names it alone).
+-- Same muscle memory as Warsong Gulch: ATTACK top right, DEF bottom left,
+-- WARN top left (with its 0 = "clear"), so direct keys 2, 4 and 5 do the
+-- same thing on both maps. Urgency on top: RETAKE.
+--   1 top RETAKE (they are capping it), 2 top right ATTACK,
+--   3 bottom right HELP (fight at a base, come), 4 bottom left DEF,
+--   5 top left WARN.
+-- Step 2, the 5 bases where they are on the map (north up, for both
+-- factions, like the minimap): BS top (the center is the dead zone),
+-- GM top right (NE), FARM bottom right (SE), LM bottom left (SW),
+-- ST top left (NW). Then the count ring, as in Warsong Gulch.
+---------------------------------------------------------------------------
+
+ns.AB_PLACES = {
+  { key = "BS", label = "BS", icon = "bs", name = "BLACKSMITH", neutral = true },
+  { key = "GM", label = "GM", icon = "gm", name = "GOLD MINE", neutral = true },
+  { key = "FARM", label = "FARM", icon = "farm", name = "FARM", neutral = true },
+  { key = "LM", label = "LM", icon = "lm", name = "LUMBER MILL", neutral = true },
+  { key = "ST", label = "ST", icon = "st", name = "STABLES", neutral = true },
+}
+
+ns.AB_ACTIONS = {
+  {
+    key = "RETAKE", label = "RETAKE", icon = "take",
+    side = ns.NEUTRAL,
+    placeMsg = function(at) return "RETAKE: they are capping " .. at .. ", retake it now" end,
+    countMsg = function(count, at) return playersMessage("RETAKE", "retake", count, at) .. " now" end,
+  },
+  {
+    key = "ATTACK", label = "ATTACK", icon = "attack",
+    side = ns.NEUTRAL,
+    placeMsg = function(at) return "ATTACK: go take " .. at end,
+    countMsg = function(count, at) return playersMessage("ATTACK", "go take", count, at) end,
+  },
+  {
+    key = "HELP", label = "HELP", icon = "zerg",
+    side = ns.NEUTRAL,
+    placeMsg = function(at) return "HELP: fighting at " .. at .. ", need help" end,
+    countMsg = function(count, at)
+      if count.n == "all" then return "HELP: everyone come to " .. at end
+      return "HELP: need " .. count.n .. " more at " .. at
+    end,
+  },
+  {
+    key = "DEF", label = "DEF", icon = "def",
+    side = ns.NEUTRAL,
+    placeMsg = function(at) return "DEF: defend " .. at end,
+    countMsg = function(count, at) return playersMessage("DEF", "defend", count, at) end,
+  },
+  {
+    key = "WARN", label = "WARN", icon = "inc",
+    side = ns.NEUTRAL,
+    placeMsg = function(at, side) return enemiesMessage(nil, side, at) end,
+    countMsg = function(count, at, side) return enemiesMessage(count, side, at) end,
+    zero = true,             -- 0 in the count ring: "WARN: BLACKSMITH clear"
+  },
+}
+
+-- The wheels, by battleground key (Core.lua picks one).
+ns.MAPS = {
+  WSG = { key = "WSG", name = "Warsong Gulch", actions = ns.ACTIONS, places = ns.PLACES, ringPlaces = ns.RING_PLACES },
+  AB = { key = "AB", name = "Arathi Basin", actions = ns.AB_ACTIONS, places = ns.AB_PLACES, ringPlaces = ns.RING_AB_PLACES },
+}
+ns.MAP_ORDER = { "WSG", "AB" }
+
 -- Direct bindings (skip step 1), by position on the pentagon so the same
 -- keys work in every battleground (decision 23/11, done in v0.9).
 -- Binding name -> action index (= sector of step 1).
@@ -202,7 +275,9 @@ ns.UNDO_MSG = "Ignore my last call"
 --                { ring = r, center = node, nodes = { [i] = node } }
 --                node = { key, label, icon, side, big }
 --   paths[path]  { action = a, choice, place = p, side = s, count = c, flipped, noPing }
-function ns.BuildTree()
+-- mapKey: a key of ns.MAPS (Warsong Gulch when left out).
+function ns.BuildTree(mapKey)
+  local map = ns.MAPS[mapKey or "WSG"]
   local msgs, nexts, pings, meMsgs, views, paths = {}, {}, {}, {}, {}, {}
 
   local actionsView = { ring = ns.RING_ACTIONS, nodes = {} }
@@ -230,11 +305,11 @@ function ns.BuildTree()
 
   -- Places ring after path base (an action, or FC > DEF), and what follows.
   local function addPlaces(base, action)
-    nexts[base] = ns.RING_PLACES
-    local placesView = { ring = ns.RING_PLACES, nodes = {}, center = { key = action.key, icon = action.icon } }
+    nexts[base] = map.ringPlaces
+    local placesView = { ring = map.ringPlaces, nodes = {}, center = { key = action.key, icon = action.icon } }
     views[base] = placesView
 
-    for slot, place in ipairs(ns.PLACES) do
+    for slot, place in ipairs(map.places) do
       local p = base .. "-" .. slot
       local side = action.side
       local at = where(place, side)
@@ -271,7 +346,7 @@ function ns.BuildTree()
     end
   end
 
-  for a, action in ipairs(ns.ACTIONS) do
+  for a, action in ipairs(map.actions) do
     local ap = "" .. a
     actionsView.nodes[a] = { key = action.key, label = action.label, icon = action.icon }
     paths[ap] = { action = action.key }
@@ -307,9 +382,9 @@ function ns.BuildTree()
   -- emergencies said by anyone (TAKE, CAP).
   for path in pairs(msgs) do
     local a = tonumber(path:match("^(%d+)"))
-    if not paths[path].noPing then pings[path] = ns.ACTIONS[a].ping end
+    if not paths[path].noPing then pings[path] = map.actions[a].ping end
   end
-  return { msgs = msgs, nexts = nexts, pings = pings, meMsgs = meMsgs, views = views, paths = paths }
+  return { map = map.key, msgs = msgs, nexts = nexts, pings = pings, meMsgs = meMsgs, views = views, paths = paths }
 end
 
 -- "/ping" (and skull mark) lines for a ping spec. opts:
