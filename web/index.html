@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Training ground · Command &amp; Conquer</title>
-  <meta name="description" content="Practise your Warsong Gulch calls with the real Command &amp; Conquer add-on wheel: hold Tab, flick, release.">
+  <meta name="description" content="Practise your Warsong Gulch and Arathi Basin calls with the real Command &amp; Conquer add-on wheel: hold Tab, flick, release.">
   <link rel="icon" href="media/icons/flag.png">
   <link rel="stylesheet" href="../hud/hud.css">
   <link rel="stylesheet" href="style.css">
@@ -101,11 +101,15 @@
 
     <div id="help" class="help">
       <kbd>Tab</kbd> or <kbd>Space</kbd>: hold, flick to an icon, release to send ·
-      <kbd>1</kbd>–<kbd>5</kbd>: EFC, ATTACK, FC, DEF, WARN directly
+      <kbd>1</kbd>–<kbd>5</kbd>: <span id="help-keys">EFC, ATTACK, FC, DEF, WARN</span> directly
     </div>
 
     <nav class="micro" aria-label="Menu">
       <a class="wow-btn dark" href="../" title="About the add-on">Command &amp; Conquer</a>
+      <span class="bgs" role="tablist" aria-label="Battleground">
+        <button type="button" class="wow-btn" role="tab" aria-selected="true" data-bg="WSG" title="Warsong Gulch wheel and situations">Warsong</button>
+        <button type="button" class="wow-btn" role="tab" aria-selected="false" data-bg="AB" title="Arathi Basin wheel and situations">Arathi</button>
+      </span>
       <span class="modes" role="tablist" aria-label="Mode">
         <button type="button" class="wow-btn" role="tab" id="tab-train" aria-selected="true" data-mode="train">Training</button>
         <button type="button" class="wow-btn" role="tab" id="tab-sandbox" aria-selected="false" data-mode="sandbox">Sandbox</button>

@@ -679,19 +679,28 @@ Emu.mouse(ox, oy); frameStep()
 release()
 
 print("== 19. Situations of the training page all resolve")
-local situations = read(ROOT .. "/web/situations.txt")
-local nsit = 0
-for line in (situations .. "\n"):gmatch("([^\r\n]*)\r?\n") do
-  if line:match("%S") and not line:match("^%s*#") then
-    local fields = {}
-    for field in (line .. "|"):gmatch("([^|]*)|") do fields[#fields + 1] = field:match("^%s*(.-)%s*$") end
-    local path, err = ns.PathFromKeys(tree, fields[4] or "")
-    check(path, "situation " .. tostring(fields[1]) .. ": " .. tostring(err))
-    nsit = nsit + 1
+-- Each file on its battleground's wheel; ids are unique (best times are
+-- kept by id).
+local ids = {}
+local function checkSituations(file, mapTree, min)
+  local text = read(ROOT .. "/web/" .. file)
+  local n = 0
+  for line in (text .. "\n"):gmatch("([^\r\n]*)\r?\n") do
+    if line:match("%S") and not line:match("^%s*#") then
+      local fields = {}
+      for field in (line .. "|"):gmatch("([^|]*)|") do fields[#fields + 1] = field:match("^%s*(.-)%s*$") end
+      local path, err = ns.PathFromKeys(mapTree, fields[4] or "")
+      check(path, file .. ": situation " .. tostring(fields[1]) .. ": " .. tostring(err))
+      check(not ids[fields[1]], "duplicate situation id " .. tostring(fields[1]))
+      ids[fields[1]] = true
+      n = n + 1
+    end
   end
+  check(n >= min, file)
+  print("  " .. n .. " situations in " .. file)
 end
-check(nsit >= 10, "situations")
-print("  " .. nsit .. " situations")
+checkSituations("situations.txt", tree, 10)
+checkSituations("situations-ab.txt", ns.BuildTree("AB"), 10)
 
 print("== 20. Report")
 local lines = CnCDB.report.lines

@@ -1,0 +1,36 @@
+# Arathi Basin training situations, one per line (same format as
+# situations.txt):
+#   id | scene | instruction (shown to the player) | expected call | options
+#
+# scene:    what the map sketch shows: <marker>[:count] <owner> <base>
+#           marker = enemies, allies, capping (enemies taking the flag)
+#           owner  = ours | theirs | neutral (who holds the base now)
+#           base   = BS GM FARM LM ST
+# expected: the wheel keys of the Arathi Basin wheel (Data.lua, ns.MAPS.AB):
+#           actions RETAKE ATTACK HELP DEF WARN, bases BS GM FARM LM ST,
+#           counts 1 2 3 5 ALL, and 0 for WARN (clear).
+#           Checked by the tests: a key that no longer exists fails the build.
+# options:  target=enemy|friend|none (what you have targeted)
+#
+ab-retake-lm      | capping:2 ours LM    | They are capping our Lumber Mill. Retake it now!                          | RETAKE > LM          | target=enemy
+ab-retake-st      | capping:1 ours ST    | A single enemy is taking our Stables flag.                                | RETAKE > ST          | target=enemy
+ab-retake-bs-3    | capping:3 ours BS    | 3 enemies are capping our Blacksmith. Send 3 players to take it back.     | RETAKE > BS > 3      |
+ab-retake-farm-all| capping:8 ours FARM  | Their whole team is capping our Farm. Everyone retake it.                 | RETAKE > FARM > ALL  |
+ab-attack-gm      | enemies:1 theirs GM  | Their Gold Mine has a single guard. Go take it.                           | ATTACK > GM          |
+ab-attack-gm-2    | enemies:1 theirs GM  | Send 2 players to take their Gold Mine.                                   | ATTACK > GM > 2      |
+ab-attack-bs-all  | allies:15 neutral BS | The gates open. Everyone takes the Blacksmith.                            | ATTACK > BS > ALL    |
+ab-attack-farm-5  | enemies:2 theirs FARM| Their Farm is weakly held. Send 5 players to take it.                     | ATTACK > FARM > 5    |
+ab-attack-lm-1    | enemies:0 theirs LM  | Nobody guards their Lumber Mill. Send 1 player to ninja it.               | ATTACK > LM > 1      |
+ab-help-bs        | enemies:4 ours BS    | A fight breaks out at our Blacksmith and you are outnumbered.             | HELP > BS            | target=enemy
+ab-help-lm-2      | enemies:4 ours LM    | You and a friend fight 4 enemies at our Lumber Mill. Ask for 2 more.      | HELP > LM > 2        | target=enemy
+ab-help-st-all    | enemies:10 ours ST   | Their whole team hits our Stables. Everyone come and fight.               | HELP > ST > ALL      |
+ab-def-st         | allies:0 ours ST     | Nobody guards our Stables.                                                | DEF > ST             |
+ab-def-gm-1       | allies:0 ours GM     | Our Gold Mine is far from everything and has no guard. Ask for 1 defender.| DEF > GM > 1         |
+ab-def-bs-2       | allies:0 ours BS     | Ask 2 players to defend our Blacksmith.                                   | DEF > BS > 2         |
+ab-warn-bs        | enemies:3 ours BS    | Enemies are coming at our Blacksmith.                                     | WARN > BS            | target=enemy
+ab-warn-lm-3      | enemies:3 ours LM    | 3 enemies run up the hill to our Lumber Mill.                             | WARN > LM > 3        |
+ab-warn-farm-1    | enemies:1 ours FARM  | One enemy sneaks towards our Farm.                                        | WARN > FARM > 1      |
+ab-warn-gm-5      | enemies:5 ours GM    | 5 enemies are coming at our Gold Mine.                                    | WARN > GM > 5        |
+ab-warn-st-all    | enemies:15 ours ST   | Their whole team heads for our Stables.                                   | WARN > ST > ALL      |
+ab-clear-lm       | enemies:0 ours LM    | You guard our Lumber Mill: nobody in sight.                               | WARN > LM > 0        |
+ab-clear-farm     | enemies:0 ours FARM  | All quiet around our Farm.                                                | WARN > FARM > 0      |

@@ -23,7 +23,7 @@ cpSync(join(root, "web/landing"), site, { recursive: true });
 // Shared game-interface style, font and backgrounds (landing and training).
 cpSync(join(root, "web/hud"), join(site, "hud"), { recursive: true });
 
-for (const f of ["index.html", "style.css", "app.js", "scene.js", "hud.js", "sound.js", "glue.lua", "situations.txt"]) {
+for (const f of ["index.html", "style.css", "app.js", "scene.js", "hud.js", "sound.js", "glue.lua", "situations.txt", "situations-ab.txt"]) {
   cpSync(join(root, "web", f), join(out, f));
 }
 

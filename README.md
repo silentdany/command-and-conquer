@@ -63,8 +63,9 @@ Touches directes (Échap > Raccourcis > AddOns), par position depuis la 0.9 pour
 
 - **Entraînement** : une situation au hasard (croquis de la carte + consigne), la page compare le call envoyé au call attendu, mesure le temps, compte les erreurs, garde les meilleurs temps (navigateur). `N` = situation suivante.
 - **Bac à sable** : roue libre, faux chat /bg, pings affichés, interrupteurs (combat, cible, options expérimentales, « je porte le drapeau »). Les commandes `/cnc` se tapent dans le chat.
+- **Goulet ou Arathi** (boutons `Warsong` / `Arathi` en bas à droite, ou `?bg=ab` dans l'adresse) : la page change de BG émulé, l'add-on reconnaît le BG et prend sa roue tout seul, comme en jeu. Situations, minicarte (les 5 bases, nord en haut, couleur = qui tient la base), score (ressources sur 2000 en Arathi) et barre d'action suivent. Pas de changement en combat, comme la roue en jeu.
 - Touches : `Tab` ou `Espace` tenu, `1` à `5` pour les touches directes.
-- Situations : [web/situations.txt](web/situations.txt), une ligne par situation, avec le call attendu en touches de la roue (`WARN > TUN > 3`). Les tests vérifient que chaque situation existe encore dans la roue.
+- Situations : [web/situations.txt](web/situations.txt) (Goulet) et [web/situations-ab.txt](web/situations-ab.txt) (Arathi, 22 situations), une ligne par situation, avec le call attendu en touches de la roue (`WARN > TUN > 3`, `RETAKE > LM`). Les tests vérifient que chaque situation existe encore dans la roue de son BG.
 - Site : landing page de l'add-on (`web/landing/`) sur https://cnc.accura.dev, page d'entraînement sous `/training-ground/`. Vercel reconstruit et publie à chaque push (`vercel.json`, build en Node seul : `tools/tga2png.mjs` convertit les textures).
 - Habillage : les deux pages ressemblent à un écran de jeu Forever (score, minicarte, cadres, chat, barre d'action), tout dessiné en CSS (`web/hud/hud.css`), sur des fonds originaux floutés par zone. Sons synthétisés (`web/sound.js`), coupables. Crédits : [web/CREDITS.md](web/CREDITS.md).
 - En local : `npm ci --prefix web && node tools/build-web.mjs && python3 -m http.server -d _site`.

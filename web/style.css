@@ -233,7 +233,8 @@ body.sandbox .train-only { display: none; }
   gap: 6px;
   z-index: 3;
 }
-.micro .modes { display: flex; gap: 6px; }
+.micro .modes, .micro .bgs { display: flex; gap: 6px; }
+.micro .bgs .wow-btn { flex: 1; }
 .micro .wow-btn { font-size: max(13px, calc(15 * var(--u))); padding: 4px 12px; }
 .micro .modes .wow-btn { flex: 1; }
 

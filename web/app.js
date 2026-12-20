@@ -7,7 +7,7 @@
 // PNG), forwards the mouse and keys, and reads what the secure button sent.
 
 import { parseScene, drawScene } from "./scene.js";
-import { setZone, setTarget, setCarriers, setScore, startClocks, pressSlot, replay } from "./hud.js";
+import { setZone, setTarget, setCarriers, setScore, setMap, startClocks, pressSlot, replay } from "./hud.js";
 import { play, unlockAudio, isMuted, setMuted } from "./sound.js";
 
 const UI_HEIGHT = 768; // WoW's UI is 768 units high
@@ -25,6 +25,10 @@ let L; // Lua functions
 let scale = 1;
 let dpr = 1;
 let mode = "train";
+// Battleground of the page: WSG or AB (?bg=ab in the address, or the last
+// one picked). The add-on picks its own wheel from it, as in game.
+const BG_NAMES = { WSG: "Warsong Gulch", AB: "Arathi Basin" };
+let map = "WSG";
 
 function showError(err) {
   console.error(err);
@@ -106,17 +110,22 @@ async function boot() {
   L = {
     resize: fn("CNC_RESIZE"), mouse: fn("CNC_MOUSE"), key: fn("CNC_KEY"), tick: fn("CNC_TICK"),
     draw: fn("CNC_DRAW"), output: fn("CNC_OUTPUT"), slash: fn("CNC_SLASH"), set: fn("CNC_SET"),
-    path: fn("CNC_PATH"), message: fn("CNC_MESSAGE"), keys: fn("CNC_KEYS"),
+    path: fn("CNC_PATH"), message: fn("CNC_MESSAGE"), keys: fn("CNC_KEYS"), map: fn("CNC_MAP"),
   };
 
-  situations = parseSituations(await fetchText("situations.txt"));
+  situationsBy.WSG = parseSituations(await fetchText("situations.txt"), "WSG");
+  situationsBy.AB = parseSituations(await fetchText("situations-ab.txt"), "AB");
+  const asked = (new URLSearchParams(location.search).get("bg") || "").toUpperCase();
+  map = BG_NAMES[asked] ? asked : (BG_NAMES[store.map] ? store.map : "WSG");
+  L.set("map", map);
+  setMap(map);
   resize();
   new ResizeObserver(resize).observe(game);
   bindInput();
   bindPanel();
   bindSound();
   startClocks();
-  addChat("system", "The battle for Warsong Gulch has begun!");
+  addChat("system", `The battle for ${BG_NAMES[map]} has begun!`);
   setMode("train");
   requestAnimationFrame(frame);
 }
@@ -319,7 +328,7 @@ function setMode(next) {
   $("panel").hidden = mode !== "sandbox";
   if (mode === "sandbox") {
     current = null;
-    drawScene($("scene"), null, iconUrl);
+    drawScene($("scene"), null, iconUrl, map);
     setZone("mid");
     setCarriers(null, iconUrl);
     showInstruction("Sandbox", "Free wheel. Everything the add-on would send shows in the chat.");
@@ -334,9 +343,38 @@ function setMode(next) {
   game.focus();
 }
 
+// Another battleground: the add-on changes its wheel (out of combat only,
+// as in game), the situations and the interface follow.
+function setBattleground(next) {
+  if (next === map) return;
+  if (!L.set("map", next)) {
+    addChat("system", "Can't change battleground in combat: the add-on changes its wheel out of combat only.");
+    return;
+  }
+  map = next;
+  store.map = map;
+  saveStore(store);
+  setMap(map);
+  lastId = null;
+  addChat("system", `The battle for ${BG_NAMES[map]} has begun!`);
+  if (mode === "train") {
+    nextSituation();
+  } else {
+    drawScene($("scene"), null, iconUrl, map);
+    setZone("mid");
+  }
+  updateStats();
+}
+
 function bindPanel() {
   for (const tab of document.querySelectorAll(".modes button")) {
     tab.addEventListener("click", () => setMode(tab.dataset.mode));
+  }
+  for (const btn of document.querySelectorAll(".bgs button")) {
+    btn.addEventListener("click", () => {
+      setBattleground(btn.dataset.bg);
+      game.focus();
+    });
   }
   for (const input of document.querySelectorAll("[data-set]")) {
     input.addEventListener("change", () => {
@@ -357,7 +395,7 @@ function bindPanel() {
 // Training
 // ---------------------------------------------------------------------------
 
-let situations = [];
+const situationsBy = { WSG: [], AB: [] };
 let current = null;
 let shownAt = 0;
 let answered = false;
@@ -384,18 +422,19 @@ function iconUrl(name) {
   return `media/icons/${name}.png`;
 }
 
-function parseSituations(text) {
+// bg: the battleground wheel the expected keys are read on.
+function parseSituations(text, bg) {
   const list = [];
   for (const raw of text.split(/\r?\n/)) {
     if (!raw.trim() || raw.trim().startsWith("#")) continue;
     const [id, scene, instruction, keys, options = ""] = raw.split("|").map((s) => s.trim());
-    const path = L.path(keys);
+    const path = L.path(keys, bg);
     if (!path || path.startsWith("!")) {
       console.warn(`situation ${id}: ${path}`);
       continue;
     }
     const opts = Object.fromEntries(options.split(/\s+/).filter(Boolean).map((o) => o.split("=")));
-    list.push({ id, scene: parseScene(scene), instruction, keys, path, msg: L.message(path), opts });
+    list.push({ id, map: bg, scene: parseScene(scene), instruction, keys, path, msg: L.message(path, bg), opts });
   }
   return list;
 }
@@ -413,6 +452,7 @@ function escapeHtml(s) {
 }
 
 function nextSituation() {
+  const situations = situationsBy[map];
   if (mode !== "train" || situations.length === 0) return;
   let pick;
   do {
@@ -423,8 +463,8 @@ function nextSituation() {
   answered = false;
   L.set("target", pick.opts.target || "none");
   setTarget(pick.opts.target || "none");
-  drawScene($("scene"), pick.scene, iconUrl);
-  setZone(pick.scene.side);
+  drawScene($("scene"), pick.scene, iconUrl, map);
+  setZone(pick.scene.side, pick.scene.place);
   setCarriers(pick.scene, iconUrl);
   showInstruction(`Situation ${session.done + 1}`, pick.instruction);
   setResult("", "");
@@ -442,7 +482,9 @@ function onCall(result, msg, path) {
   }
   if (result === "undo" || !result.startsWith("sent")) return;
   const ms = performance.now() - shownAt;
-  if (path === current.path) {
+  // The same path is another call on the other wheel: check the wheel too.
+  const wheel = L.map();
+  if (path === current.path && wheel === current.map) {
     answered = true;
     session.done += 1;
     session.total += ms;
@@ -466,7 +508,7 @@ function onCall(result, msg, path) {
     session.streak = 0;
     play("error");
     setResult("bad", `✗ Expected <code>${escapeHtml(current.keys)}</code> → “${escapeHtml(current.msg)}”. ` +
-      `You did ${escapeHtml(L.keys(path))}. Try again, or N to skip.`);
+      `You did ${escapeHtml(L.keys(path, wheel))}. Try again, or N to skip.`);
     updateStats();
   }
 }

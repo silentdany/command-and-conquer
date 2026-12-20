@@ -5,16 +5,52 @@
 const $ = (id) => document.getElementById(id);
 
 const SUBZONES = { ours: "Silverwing Hold", mid: "Warsong Gulch", theirs: "Warsong Lumber Mill" };
+
+// What changes with the battleground: the add-on's direct keys 1-5 (the
+// action at that position on the first ring), base names, the score.
+const MAPS = {
+  WSG: {
+    name: "Warsong Gulch",
+    slots: ["efc", "attack", "flag", "def", "inc"],
+    keys: "EFC, ATTACK, FC, DEF, WARN",
+    score: "Every 5 good calls win a flag for us. Every 3 mistakes give one to them.",
+  },
+  AB: {
+    name: "Arathi Basin",
+    slots: ["take", "attack", "zerg", "def", "inc"],
+    keys: "RETAKE, ATTACK, HELP, DEF, WARN",
+    score: "Every good call earns us 100 resources, every mistake gives them 200. First to 2000 wins.",
+    bases: { BS: "Blacksmith", GM: "Gold Mine", FARM: "Farm", LM: "Lumber Mill", ST: "Stables" },
+  },
+};
+let currentMap = "WSG";
+
+export function setMap(map) {
+  currentMap = MAPS[map] ? map : "WSG";
+  const m = MAPS[currentMap];
+  document.body.dataset.bg = currentMap;
+  m.slots.forEach((icon, i) => {
+    const img = document.querySelector(`.slot[data-key="${i + 1}"] img`);
+    if (img) img.src = `media/icons/${icon}.png`;
+  });
+  $("help-keys").textContent = m.keys;
+  document.querySelector(".score").title = m.score;
+  for (const btn of document.querySelectorAll(".bgs button")) {
+    btn.setAttribute("aria-selected", String(btn.dataset.bg === currentMap));
+  }
+}
 const TARGETS = {
   enemy: { name: "Gruk", cls: "enemy", letter: "G" },
   friend: { name: "Bjorn", cls: "friend", letter: "B" },
 };
 
-// side = ours | mid | theirs (from the situation's scene)
-export function setZone(side) {
+// side = ours | mid | theirs (from the situation's scene); in Arathi
+// Basin, the owner of the base (ours | theirs | neutral) and the base.
+export function setZone(side, place) {
   const zone = SUBZONES[side] ? side : "mid";
   $("world").dataset.zone = zone;
-  $("subzone").textContent = SUBZONES[zone];
+  const m = MAPS[currentMap];
+  $("subzone").textContent = m.bases ? (m.bases[place] || m.name) : SUBZONES[zone];
 }
 
 export function setTarget(kind) {
@@ -44,10 +80,15 @@ export function setCarriers(scene, iconUrl) {
   if (marker === "you") add("ours", "You have their flag", "flag", 93);
 }
 
-// Good calls win flags for us, mistakes give flags to them.
+// Good calls win flags (Arathi: resources) for us, mistakes for them.
 export function setScore(done, errors) {
-  $("score-ally").textContent = `${Math.min(3, Math.floor(done / 5))}/3`;
-  $("score-horde").textContent = `${Math.min(3, Math.floor(errors / 3))}/3`;
+  if (currentMap === "AB") {
+    $("score-ally").textContent = `${Math.min(2000, done * 100)}/2000`;
+    $("score-horde").textContent = `${Math.min(2000, errors * 200)}/2000`;
+  } else {
+    $("score-ally").textContent = `${Math.min(3, Math.floor(done / 5))}/3`;
+    $("score-horde").textContent = `${Math.min(3, Math.floor(errors / 3))}/3`;
+  }
   $("xp").style.width = `${(done % 5) * 20}%`;
 }
 
