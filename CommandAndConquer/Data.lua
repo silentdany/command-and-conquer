@@ -33,6 +33,8 @@
 --               WARN only: 0 bottom left ("clear", v0.9.1), and the top
 --               sector changes side instead of ALL (see below).
 --   FC ring (v0.9.1): DEF top, TAKE bottom right, CAP bottom left.
+-- ATTACK released at once = TAKE (v0.11.2, Warsong Gulch): in his games of
+-- 22/12/2026 Dany opened ATTACK, cancelled, then sent FC > TAKE.
 -- Cancel: release the key with the cursor in the red ring around the wheel
 -- (Wheel.lua), at any step. The center of a ring keeps its default call.
 --
@@ -51,7 +53,7 @@
 
 local _, ns = ...
 
-ns.VERSION = "0.11.1"
+ns.VERSION = "0.11.2"
 
 -- Ring indices (see RINGS in Wheel.lua).
 ns.RING_ACTIONS = 1
@@ -133,6 +135,8 @@ local function enemiesMessage(count, side, at)
   return "WARN: " .. count.n .. " enemies" .. verb .. at
 end
 
+ns.TAKE_MSG = "TAKE: emergency, take their flag now"
+
 ns.ACTIONS = {
   {
     key = "EFC", label = "EFC", icon = "efc", ping = ns.PING_EFC,
@@ -147,6 +151,8 @@ ns.ACTIONS = {
   {
     key = "ATTACK", label = "ATTACK", icon = "attack",
     side = ns.THEIRS,
+    optional = true,         -- release after step 1 = TAKE, same as FC > TAKE
+    msg = ns.TAKE_MSG, centerIcon = "take",
     placeMsg = function(at) return "ATTACK: attack " .. at end,
     countMsg = function(count, at) return playersMessage("ATTACK", "attack", count, at) end,
   },
@@ -162,7 +168,7 @@ ns.ACTIONS = {
     -- are emergencies, said by anyone: no ping.
     choices = {
       [1] = { key = "DEF", label = "DEF", icon = "def", places = true },
-      [2] = { key = "TAKE", label = "TAKE", icon = "take", msg = "TAKE: emergency, take their flag now" },
+      [2] = { key = "TAKE", label = "TAKE", icon = "take", msg = ns.TAKE_MSG },
       [3] = { key = "CAP", label = "CAP", icon = "cap", msg = "CAP: emergency, our flag is home, cap now" },
     },
     placeMsg = function(at) return "FC: escort our carrier, " .. at end,
@@ -384,7 +390,7 @@ function ns.BuildTree(mapKey)
     local noPing = choice and choice.noPing
     nexts[base] = map.ringPlaces
     local placesView = { ring = map.ringPlaces, nodes = {},
-      center = { key = action.key, icon = (choice and choice.msg) and choice.icon or action.icon } }
+      center = { key = action.key, icon = (choice and choice.msg) and choice.icon or action.centerIcon or action.icon } }
     views[base] = placesView
 
     for slot, place in ipairs(map.places) do

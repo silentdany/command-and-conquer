@@ -32,7 +32,7 @@ local BUTTON_NAME = "CnCWheelButton"
 -- outer = wheel radius. Icons sit in the middle of the sector band. The
 -- secure hit frame is only the icon area: the cursor must reach the icon
 -- to pick a sector. Centers are dead zones: on the places ring it sends
--- nothing (or the action alone for EFC and FC), on optional rings it means
+-- nothing (or the action alone for EFC and FC, TAKE for ATTACK), on optional rings it means
 -- "send without this step".
 local RINGS = {
   { n = 5, outer = 160, icon = 50, hit = 58 },                -- 1 actions (pentagon)

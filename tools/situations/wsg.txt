@@ -43,4 +43,5 @@ efc-our-fr      | efc ours FR        | Their flag carrier is still in our flag r
 efc-their-fr    | efc theirs FR      | Their flag carrier waits in their flag room for their flag to come home.       | EFC > FR > FLIP          |
 fc-our-fr       | fc ours FR         | Our carrier waits in our flag room for our flag to come home. Ask to defend him. | FC > DEF > FR > FLIP     | target=friend
 fc-take         | efc theirs FR      | Everyone chases their carrier and nobody took their flag. Take it, now!         | FC > TAKE                |
+take-flag       | efc theirs FR      | Their flag is free: slide to ATTACK and release at once.                         | ATTACK                   |
 warn-ramp-clear | enemies:0 ours RAMP| Our carrier just took their flag: nobody waits at our ramp.                     | WARN > RAMP > 0          |
