@@ -55,6 +55,7 @@ return {
     ["SOUNDKIT"] = "used by Blizzard",
     ["STANDARD_TEXT_FONT"] = "used by Blizzard",
     ["ScriptErrorsFrame"] = "used by Blizzard",
+    ["SecureCmdOptionParse"] = "used by Blizzard",
     ["SecureHandlerExecute"] = "used by Blizzard",
     ["SetOverrideBindingClick"] = "used by Blizzard",
     ["SlashCmdList"] = "used by Blizzard",

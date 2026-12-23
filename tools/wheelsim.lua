@@ -201,6 +201,35 @@ check(send:GetAttribute("path") == "1-3", "empty sector ignored")
 release()
 check(lastChat() == "EFC: their flag carrier is at OUR RAMP", lastChat())
 
+-- v0.11.3: the carriers are arena1 and arena2, in any order. The one of the
+-- right side is pinged, whoever the target is; the target when he is unknown
+-- or dead; nobody when nothing fits.
+print("== 5b. The ping finds the carrier")
+local target = Emu.units.target
+for _, enemyFirst in ipairs({ true, false }) do
+  local e, f = enemyFirst and "arena1" or "arena2", enemyFirst and "arena2" or "arena1"
+  Emu.units[e], Emu.units[f] = { name = "Zug", friendly = false }, { name = "Ally", friendly = true }
+  for _, friendly in ipairs({ true, false }) do
+    Emu.units.target = { name = "Someone", friendly = friendly }
+    wait(1.1); call({ 1, 1 })
+    check(lastPing() == "attack@" .. e, "their carrier: " .. tostring(lastPing()))
+    wait(1.1); call({ 1, 3 })
+    check(lastPing() == "assist@" .. f, "our carrier: " .. tostring(lastPing()))
+  end
+  Emu.units.target = { name = "Orc", friendly = false }
+  Emu.units[e].dead = true
+  wait(1.1); call({ 1, 1 })
+  check(lastPing() == "attack@target", "dead carrier: the target")
+  Emu.units[e], Emu.units.target = nil, nil
+  drain()
+  local count = #log.ping
+  wait(1.1); call({ 1, 1 })
+  drain()
+  check(#log.ping == count, "only our carrier is known: EFC pings nobody")
+  Emu.units[f] = nil
+end
+Emu.units.target = target
+
 print("== 6. FC: DEF, TAKE, CAP first (v0.9.1)")
 wait(1.1)
 Emu.units.target = { name = "Bob", friendly = true }
@@ -532,7 +561,8 @@ end
 for i, key in ipairs({ "MID", "TOWER", "RUINS", "CAMP", "COVE" }) do
   check(diTree.views["1"].nodes[i].key == key and diTree.views["1"].nodes[i].side == "neutral", "DI place " .. i)
 end
-local PING_E, PING_F = "/ping [@target,harm,nodead] attack", "/ping [@target,help,nodead] assist"
+local PING_E = "/ping [@arena1,harm,nodead] attack; [@arena2,harm,nodead] attack; [@target,harm,nodead] attack"
+local PING_F = "/ping [@arena1,help,nodead] assist; [@arena2,help,nodead] assist; [@target,help,nodead] assist"
 diCall("EFC", "EFC: attack their flag carrier", PING_E)
 diCall("EFC > RUINS", "EFC: their flag carrier is at RUINS", PING_E)
 diCall("ATTACK > TOWER", "ATTACK: go take ABANDONED TOWER")
@@ -653,8 +683,9 @@ for path, msg in pairs(ns.BuildTree("AB").msgs) do
 end
 for path, r in pairs(ns.BuildTree("AB").nexts) do check(ns.BuildTree("AB").views[path].ring == r, "AB view " .. path) end
 for path, msg in pairs(diTree.msgs) do
-  local ping = ns.PingLine(diTree.pings[path], { enemyUnit = "arena1", friendUnit = "arena2" }) or ""
-  check(#("/bg " .. msg .. "\n" .. ping) < 255, "DI " .. path)
+  for _, opts in ipairs({ {}, { enemyUnit = "arena1", friendUnit = "arena2" } }) do
+    check(#("/bg " .. msg .. "\n" .. (ns.PingLine(diTree.pings[path], opts) or "")) < 255, "DI " .. path)
+  end
   check(msg:match("^%u+: "), "abbreviation first: " .. msg)
   check(not msg:find("OUR ") and not msg:find("FLAG ROOM") and not msg:find("RAMP"), "no WSG place in DI: " .. msg)
 end
@@ -663,8 +694,9 @@ local tree = ns.BuildTree()
 local total = 0
 for path, msg in pairs(tree.msgs) do
   total = total + 1
-  local ping = ns.PingLine(tree.pings[path], { enemyUnit = "arena1", friendUnit = "arena2" }) or ""
-  check(#("/bg " .. msg .. "\n" .. ping) < 255, path)
+  for _, opts in ipairs({ {}, { enemyUnit = "arena1", friendUnit = "arena2" } }) do
+    check(#("/bg " .. msg .. "\n" .. (ns.PingLine(tree.pings[path], opts) or "")) < 255, path)
+  end
   check(msg:match("^%u+: "), "abbreviation first: " .. msg)
 end
 for path, r in pairs(tree.nexts) do check(tree.views[path] and tree.views[path].ring == r, "view " .. path) end

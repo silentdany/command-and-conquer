@@ -13,6 +13,7 @@ Written by `tools/probe_report.lua`. NOT SEEN means the situation did not come u
 | B02 | Practice calls reach the player | YES | 14 calls: 14 read back, 0 followed by a hidden line (maybe not ours), 0 never seen, 0.2 s on average [with 71619, probe 1.0.0, add-on 0.11.1] |
 | B03 | Pings accepted, carrier shown | YES | no error: 8 of 8 [with 71619, probe 1.0.0, add-on 0.11.1] |
 | B03 | Pings accepted, no carrier shown | YES | no error: 3 of 3 [with 71619, probe 1.0.0, add-on 0.11.1] |
+| B03 | Who is pinged | NOT SEEN |  |
 | B04 | Carriers are units | YES | friend false, me false, name readable, class secret, health secret |
 | B05 | State of the bases readable | YES | Camp (8768) at 0.421 0.624: 31; Ruines (8771) at 0.612 0.621: 217; Tour abandonnée (8772) at 0.616 0.452: 150; Crique de l’Épave (8773) at 0.415 0.434: 145; Bannière des Sombrelances (8774) at 0.511 0.524: 45; Ruines (8771) at 0.612 0.621: 219; Camp (8768) at 0.421 0.624: 34; Crique de l’Épave (8773) at 0.415 0.434: 147; Crique de l’Épave (8773) at 0.415 0.434: 149; Ruines (8771) at 0.612 0.621: 216; Tour abandonnée (8772) at 0.616 0.452: 154; Camp (8768) at 0.421 0.624: 35; Crique de l’Épave (8773) at 0.415 0.434: 148; Tour abandonnée (8772) at 0.616 0.452: 153 |
 | B06 | Position of the flag readable | YES | map 2524, flag 1: readable; map 2524, flag 2: readable |

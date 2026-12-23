@@ -66,6 +66,13 @@ local function verdict(yes, total)
 end
 
 -- YES/NO over the rows where `test` gives an opinion (not nil).
+local function sorted(counts)
+  local keys = {}
+  for key in pairs(counts) do keys[#keys + 1] = key end
+  table.sort(keys, function(a, b) if counts[a] == counts[b] then return a < b end return counts[a] > counts[b] end)
+  return keys
+end
+
 local function rate(label, test)
   return function(rows)
     local yes, total = 0, 0
@@ -119,6 +126,22 @@ local QUESTIONS = {
   { "B02", "Practice calls reach the player", calls(false) },
   { "B03", "Pings accepted, carrier shown", rate("no error", function(d, row) if not d.arena1 and not d.arena2 then return nil end return row.ok end) },
   { "B03", "Pings accepted, no carrier shown", rate("no error", function(d, row) if d.arena1 or d.arena2 then return nil end return row.ok end) },
+  { "B03", "Who is pinged", function(rows)
+    local count, good, total = {}, 0, 0
+    for _, row in ipairs(rows) do
+      local d = row.data
+      if d.bg and d.unit then
+        local onCarrier = tostring(d.unit):find("^arena") ~= nil
+        local name = (onCarrier and "the carrier" or d.unit == "target" and "the target" or tostring(d.unit))
+          .. (d.error and ", refused: " .. tostring(d.error) or d.chat and ", seen in the chat" or "")
+        count[name] = (count[name] or 0) + 1
+        total = total + 1
+        if onCarrier and row.ok then good = good + 1 end
+      end
+    end
+    local parts = {}
+    for i, name in ipairs(sorted(count)) do parts[i] = name .. ": " .. count[name] end
+    return verdict(good, total), table.concat(parts, "; ") end },
   { "B04", "Carriers are units", list(function(d)
     return (d.unit and d.unit .. ": " or "") .. ("friend %s, me %s, name %s, class %s, health %s"):format(first(d.friend), first(d.me), tostring(d.name), tostring(d.class), tostring(d.health)) end) },
   { "B05", "State of the bases readable", list(function(d)
@@ -176,13 +199,6 @@ local function pathName(map, path)
   local action, rest = path:match("^(%d+)(.*)$")
   local a = def.actions[tonumber(action)]
   return (a and a.label or action) .. (rest or "")
-end
-
-local function sorted(counts)
-  local keys = {}
-  for key in pairs(counts) do keys[#keys + 1] = key end
-  table.sort(keys, function(a, b) if counts[a] == counts[b] then return a < b end return counts[a] > counts[b] end)
-  return keys
 end
 
 function Report.Usage(db, lines)

@@ -2,7 +2,7 @@
 ## Title: Command & Conquer
 ## Notes: Call wheel for Warsong Gulch, Arathi Basin and Darkspear Islands: hold the key, flick, release.
 ## Author: silentdany
-## Version: 0.11.2
+## Version: 0.11.3
 ## SavedVariables: CnCDB
 
 Data.lua

@@ -175,7 +175,7 @@ end
 local EXP_FEATURES = {
   hover = "hover delay: a sector is picked after 0.1 s on its icon",
   undo = "tap the key within 3 s after a call: \"Ignore my last call\"",
-  carrier = "pings and skull on the carriers' units, \"I have their flag\" when you carry",
+  carrier = "skull on their carrier (/cnc carrier), \"I have their flag\" when you carry",
 }
 
 ns.timersOK = nil -- nil = not tested yet
@@ -313,7 +313,7 @@ end
 local function help()
   out("hold your wheel key, flick toward an action, then a place, release to send.")
   out("To cancel, release with the cursor in the red ring around the wheel, at any step.")
-  out("EFC and FC: release right after the action = ping the carrier (only the carriers are pinged). FC: DEF (places), TAKE or CAP. ATTACK released at once in Warsong Gulch = TAKE. Optional steps: side (one big sector) and count (WARN: 0 = clear).")
+  out("EFC and FC: release right after the action = ping the carrier, or your target when the game does not show him (only the carriers are pinged). FC: DEF (places), TAKE or CAP. ATTACK released at once in Warsong Gulch = TAKE. Optional steps: side (one big sector) and count (WARN: 0 = clear).")
   out("Warsong Gulch, Arathi Basin and Darkspear Islands each have their wheel, picked when you enter: calls go to /bg. Anywhere else they are whispered to you (practice).")
   out("Arathi Basin: RETAKE, ATTACK, HELP, DEF, WARN, then the base (as on the map, north up), then an optional count.")
   out("Darkspear Islands: same actions as Warsong Gulch, then the base (as on the map, MID = the flag, on top). FC > CAP: the base to bring the flag to.")

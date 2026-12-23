@@ -45,6 +45,11 @@ function P.CallSent(send, msg)
   P.After(0, function()
     local text = send:GetAttribute("macrotext") or ""
     call.ping = text:match("\n/ping[^\n]*")
+    -- Who the macro picks: "arena1", "arena2", "target" or nobody.
+    if call.ping and SecureCmdOptionParse then
+      local ok, action, unit = pcall(SecureCmdOptionParse, (call.ping:gsub("^\n/ping%s*", "")))
+      call.pinged = not ok and "error" or not P.CanUse(action) and "<secret>" or action and P.Describe(unit) or "nobody"
+    end
     call.arena1, call.arena2 = P.First(UnitExists, "arena1"), P.First(UnitExists, "arena2")
   end)
   P.After(4, function()
@@ -54,7 +59,7 @@ function P.CallSent(send, msg)
     if seen == "nothing" then P.Keep("call-lost", msg) end
     if call.ping then
       P.Log("B03", not call.pingError, { bg = call.bg, ping = call.ping:sub(2), error = call.pingError,
-        chat = call.pingChat, arena1 = call.arena1, arena2 = call.arena2 })
+        chat = call.pingChat, unit = call.pinged, arena1 = call.arena1, arena2 = call.arena2 })
     end
   end)
 end

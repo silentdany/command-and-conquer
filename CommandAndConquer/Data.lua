@@ -53,7 +53,7 @@
 
 local _, ns = ...
 
-ns.VERSION = "0.11.2"
+ns.VERSION = "0.11.3"
 
 -- Ring indices (see RINGS in Wheel.lua).
 ns.RING_ACTIONS = 1
@@ -92,9 +92,13 @@ ns.COUNTS = {
 -- secure macro as the message ("/ping [@unit]" tested OK in a BG, 17/11).
 -- Only the carriers are pinged (decision 07/12/2026): WARN, DEF and ATTACK
 -- name a place, and the target was a random enemy, often far from it.
---   enemy:  their carrier (experimental unit) or the target if hostile
---   friend: our carrier (experimental unit) or the target if friendly
+--   enemy:  their carrier, or the target if hostile
+--   friend: our carrier, or the target if friendly
 --   me:     yourself (only when you are the carrier)
+-- The game shows the flag carriers as arena1 and arena2, in no fixed order
+-- (seen in Warsong Gulch and in the Darkspear Islands, 23/12/2026): the macro
+-- takes the hostile one or the friendly one (v0.11.3).
+ns.CARRIER_UNITS = { "arena1", "arena2" }
 ns.PING_EFC = { kind = "attack", who = "enemy", carrier = true, mark = true }
 ns.PING_FC = { kind = "assist", who = "friend", carrier = true }
 ns.PING_ME = { kind = "assist", who = "me" }
@@ -474,9 +478,9 @@ function ns.BuildTree(mapKey)
 end
 
 -- "/ping" (and skull mark) lines for a ping spec. opts:
---   enemyUnit, friendUnit  carrier units (experimental, nil = unknown)
+--   enemyUnit, friendUnit  carrier units set by hand (experimental)
 -- Macro conditions skip the line when no unit fits, and fall back from the
--- carrier unit to the target ("[@a] x; [@b] x").
+-- carrier to the target ("[@a] x; [@b] x").
 function ns.PingLine(spec, opts)
   if not spec then return nil end
   opts = opts or {}
@@ -487,7 +491,13 @@ function ns.PingLine(spec, opts)
   local target = "[@target," .. cond .. ",nodead] " .. spec.kind
   local unit = spec.carrier and ((spec.who == "friend") and opts.friendUnit or opts.enemyUnit)
   if not unit then
-    return "/ping " .. target
+    local line = "/ping "
+    if spec.carrier then
+      for _, carrier in ipairs(ns.CARRIER_UNITS) do
+        line = line .. "[@" .. carrier .. "," .. cond .. ",nodead] " .. spec.kind .. "; "
+      end
+    end
+    return line .. target
   end
   local line = "/ping [@" .. unit .. ",exists,nodead] " .. spec.kind .. "; " .. target
   if spec.mark then
