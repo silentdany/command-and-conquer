@@ -5,7 +5,7 @@ World of Warcraft: Forever add-on: a radial call wheel for battlegrounds (hold a
 ## Rules
 
 1. **No test session for Dany.** Dany has little time to play. Everything is checked outside the game or recorded silently while playing. Never ask for manual test steps, a command to type or a second player.
-2. **One file to send.** `tools/CnC.cmd` (double-click) makes `CommandAndConquer-rapport.txt` and installs the latest version. Anything new worth knowing goes in that file, not in another tool.
+2. **One file to send.** `tools/CnC.cmd` (double-click) makes `CommandAndConquer-rapport.txt` and installs the latest version. Anything new worth knowing goes in that file, not in another tool. After an update the game must be closed and started again: it lists the add-on files at startup, `/reload` does not see added or removed ones (warning "Couldn't open ...", 23/12/2026).
 3. **The probe is silent.** `probe/CnCProbe` prints nothing, shows nothing, sends nothing, and changes nothing of the add-on or of the game. Debug output goes to SavedVariables, never to the chat.
 4. **This repository is public.** No player name, chat text or account name in the probe's file, in clips or in tests. Never commit a report file.
 5. **Hidden values.** In battlegrounds the game hides chat texts and more from add-ons. The probe checks `P.CanUse` before using any value from an event or a unit.

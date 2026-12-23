@@ -218,6 +218,20 @@ local got = Report.Parse(bundle)
 check(#got.CnCProbeDB == 1 and #got.CnCDB == 1, "both files read")
 local text = Report.Markdown(got)
 for _, want in ipairs({ "| B01 |", "Unknown", "Core.lua:1: oops", "Arathi", "blocked" }) do check(text:find(want, 1, true), "report says " .. want) end
+check(not text:find("%d%d:%d%d:%d%d"), "no time of play in what is committed")
+local old = Report.Markdown(Report.Parse('CnCProbeDB = { ["runs"] = {} }'))
+check(old:find("old manual one", 1, true) and not old:find("| B01 |", 1, true), "file of the old probe")
+local journal = table.concat(Report.Journal({
+  "23:59:50 [zone] entered a battleground: Warsong Gulch (instanceID; x), wheel WSG",
+  "23:59:55 [call] BG WSG cancel:  (2)",
+  "00:00:02 [call] BG WSG sent: TAKE: emergency, take their flag now (3-2) [fit r1:0,-2]",
+  "00:00:30 [session] end, stats: ",
+  "00:00:40 [zone] entered a battleground: Warsong Gulch (instanceID; x), wheel WSG",
+  "00:01:00 [zone] left the battleground, stats: ",
+  "00:02:00 [call] practice WSG sent: DEF: defend MID (4-4)",
+}), "\n")
+check(journal:find("1 games, 1 calls, 1 cancelled", 1, true), journal)
+check(journal:find("2 then TAKE: emergency, take their flag now (1)", 1, true), journal)
 check(not pcall(Report.Parse, "nothing"), "an empty file is an error")
 
 print("== 7. Clips played again end the same way")

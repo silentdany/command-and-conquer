@@ -151,13 +151,14 @@ try {
   Write-Host "`n  2. Les add-ons" -ForegroundColor White
   $root = Download
   Install $root $game
-  if ($running) { Say 'Quitte et relance le jeu pour charger la nouvelle version.' Yellow }
   RenewMyself $root
 
   if ($report) {
     Write-Host "`n  C'est prêt. Glisse $reportName (sur ton Bureau) dans la conversation.`n" -ForegroundColor Green
     if (-not $env:CNC_TEST) { Start-Process explorer.exe "/select,`"$report`"" }
   } else { Write-Host "`n  C'est prêt. Bon jeu !`n" -ForegroundColor Green }
+  # The game lists the files of the add-ons when it starts, not at /reload.
+  if ($running) { Write-Host "  IMPORTANT : ferme complètement le jeu et relance-le. Un /reload ne suffit pas.`n" -ForegroundColor Yellow }
   exit 0
 } catch {
   Write-Host "`n  Ça n'a pas marché : $($_.Exception.Message)" -ForegroundColor Red

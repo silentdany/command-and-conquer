@@ -3,10 +3,12 @@
 -- probe/CnCProbe/Tests.lua.
 --
 --   lua5.1 tools/probe_report.lua rapport.txt > docs/PROBE_RESULTS.md
---   lua5.1 tools/probe_report.lua rapport.txt --clips   (also writes tools/clips/)
+--   lua5.1 tools/probe_report.lua rapport.txt --clips     (also writes tools/clips/)
+--   lua5.1 tools/probe_report.lua rapport.txt --journal   (the add-on's last lines too)
 --
 -- The file holds no player name and no chat text (the probe never stores
--- any), so the results can be committed. The report file itself cannot.
+-- any), so the results can be committed. The report file itself cannot, nor
+-- the journal: its times say when the player plays.
 local Report = {}
 
 ---------------------------------------------------------------------------
@@ -193,12 +195,67 @@ function Report.Usage(db, lines)
   end
 end
 
-function Report.Markdown(data)
+-- What the add-on's own journal tells (Report.lua): games, calls, and what
+-- is sent right after a cancel, which was the call wanted.
+function Report.Journal(lines)
+  local maps, inside, last, order = {}, nil, nil, {}
+  local function of(name)
+    if not maps[name] then
+      maps[name] = { games = 0, sent = 0, cancel = 0, calls = {}, after = {} }
+      order[#order + 1] = name
+    end
+    return maps[name]
+  end
+  for _, line in ipairs(lines) do
+    local h, m, sec, tag, text = line:match("^(%d+):(%d+):(%d+) %[(%w+)%] (.*)$")
+    local at = h and h * 3600 + m * 60 + sec
+    if tag == "zone" then
+      local name = text:match("^entered a battleground: (.-) %(") or text:find("^entered") and "Unknown (before 0.9.2)"
+      -- Entered again without leaving: a /reload.
+      if name and inside ~= name then of(name).games = of(name).games + 1 end
+      inside, last = name, nil
+    elseif tag == "call" and inside then
+      local result, msg = text:match("^%S+ ?%u*%s+(%l+): ?(.*)$")
+      local path = msg and msg:match("%(([%d%-]+)%)")
+      msg = msg and msg:gsub("%s*%([%d%-]+%).*$", "")
+      local map = of(inside)
+      if result == "cancel" then
+        map.cancel = map.cancel + 1
+        last = { at = at, path = path or "nothing" }
+      elseif result == "sent" then
+        map.sent = map.sent + 1
+        map.calls[msg] = (map.calls[msg] or 0) + 1
+        if last and (at - last.at) % 86400 <= 10 then
+          local pair = last.path .. " then " .. msg
+          map.after[pair] = (map.after[pair] or 0) + 1
+        end
+        last = nil
+      end
+    end
+  end
+  local out = {}
+  for _, name in ipairs(order) do
+    local map = maps[name]
+    out[#out + 1] = ("- **%s**: %d games, %d calls, %d cancelled"):format(name, map.games, map.sent, map.cancel)
+    local function top(label, counts, limit)
+      local parts = {}
+      for i, key in ipairs(sorted(counts)) do if i <= limit then parts[i] = key .. " (" .. counts[key] .. ")" end end
+      if #parts > 0 then out[#out + 1] = "  - " .. label .. ": " .. table.concat(parts, "; ") end
+    end
+    top("most sent", map.calls, 8)
+    top("cancelled, then sent within 10 s", map.after, 8)
+  end
+  return out
+end
+
+function Report.Markdown(data, journal)
   local lines = {
     "# Probe results", "",
     "Written by `tools/probe_report.lua`. NOT SEEN means the situation did not come up while playing. Nothing to do: it will.",
   }
-  for _, db in ipairs(data.CnCProbeDB) do
+  local answered = 0
+  for _, db in ipairs(data.CnCProbeDB) do if db.results then
+    answered = answered + 1
     local client = db.client or {}
     lines[#lines + 1] = ("\n## Client %s.%s (%s), add-on %s\n"):format(tostring(client.version), tostring(client.build), tostring(client.locale),
       tostring(db.addon))
@@ -220,14 +277,18 @@ function Report.Markdown(data)
         lines[#lines + 1] = ("- %d x (%s) %s"):format(db.errors[message].count, tostring(db.errors[message].where), message)
       end
     end
+  end end
+  if answered == 0 then
+    lines[#lines + 1] = "\nNothing from the silent probe yet: " .. (#data.CnCProbeDB > 0 and "the file is from the old manual one (before 1.0.0)."
+      or "CnCProbe was not installed or not loaded.")
   end
-  if #data.CnCProbeDB == 0 then lines[#lines + 1] = "\nNothing from the probe: CnCProbe was not installed or not loaded.\n" end
-  -- The add-on's own journal (Report.lua): the last lines.
   for _, db in ipairs(data.CnCDB) do
-    local journal = db.report and db.report.lines or {}
-    lines[#lines + 1] = "\n## Journal of the add-on, last lines\n\n```"
-    for i = math.max(1, #journal - 39), #journal do lines[#lines + 1] = journal[i] end
-    lines[#lines + 1] = "```"
+    local all = db.report and db.report.lines or {}
+    lines[#lines + 1] = ("\n## Journal of the add-on (last %d lines)\n"):format(#all)
+    for _, line in ipairs(Report.Journal(all)) do lines[#lines + 1] = line end
+    if journal then
+      lines[#lines + 1] = "\n```\n" .. table.concat(all, "\n", math.max(1, #all - 39)) .. "\n```"
+    end
   end
   return table.concat(lines, "\n") .. "\n"
 end
@@ -239,10 +300,10 @@ if arg and arg[0] and arg[0]:find("probe_report", 1, true) then
   local file = assert(io.open(path, "rb"))
   local data = Report.Parse(file:read("*a"))
   file:close()
-  io.write(Report.Markdown(data))
+  io.write(Report.Markdown(data, arg[2] == "--journal"))
   if arg[2] == "--clips" then
     for i, db in ipairs(data.CnCProbeDB) do
-      if #(db.clips or {}) > 0 then
+      if db.results and #(db.clips or {}) > 0 then
         os.execute("mkdir -p tools/clips")
         local name = ("tools/clips/%s-%d-%d.lua"):format(tostring((db.client or {}).build), db.clips[1].t or 0, i)
         local out = assert(io.open(name, "w"))
