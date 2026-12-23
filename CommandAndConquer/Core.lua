@@ -8,6 +8,9 @@ local ADDON_NAME, ns = ...
 local W = ns.Wheel
 local R = ns.Report
 
+-- For CnCProbe, the silent recorder (probe/CnCProbe): it only reads.
+CommandAndConquer = ns
+
 local PREFIX = "|cff4fa3ffCommand & Conquer|r: "
 
 BINDING_HEADER_CNC = "Command & Conquer"
@@ -422,7 +425,7 @@ SlashCmdList.COMMANDANDCONQUER = function(input)
     end
     local lines = CnCDB.report and CnCDB.report.lines or {}
     out("report: %d lines, this session: %s.", #lines, R:Summary())
-    out("saved at logout or /reload; tools/update-cnc.bat copies it to the clipboard. /cnc report clear to empty it.")
+    out("saved at logout or /reload; CnC.cmd puts it on your desktop. /cnc report clear to empty it.")
   elseif cmd == "map" then
     local key = arg:upper()
     if not ns.MAPS[key] then

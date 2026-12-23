@@ -73,9 +73,21 @@ Touches directes (Échap > Raccourcis > AddOns), par position depuis la 0.9 pour
 - **Expérimental** (`/cnc exp on`, éteint par défaut, chaque nouveauté avec repli automatique) :
   - `hover` : une case n'est prise qu'après 0,1 s sur son icône (contre les faux calls en glissant trop vite) ;
   - `undo` : retaper la touche (sans rien choisir) dans les 3 s après un call envoie « Ignore my last call » ;
-  - `carrier` : pings et marque tête de mort sur les unités des portraits des porteurs (`/cnc carrier enemy arena1`, `/cnc carrier friend arena2`, unités à confirmer avec `/cnct carriers`), repli sur la cible ; « I have their flag » automatique si tu portes. Attention : le code source Blizzard ne met pas `UnitIsUnit` dans l'environnement sécurisé, donc cette dernière partie ne marchera que si Forever l'ajoute (le rapport le dit).
+  - `carrier` : pings et marque tête de mort sur les unités des portraits des porteurs (`/cnc carrier enemy arena1`, `/cnc carrier friend arena2`, unités la sonde note celles que le jeu montre), repli sur la cible ; « I have their flag » automatique si tu portes. Attention : le code source Blizzard ne met pas `UnitIsUnit` dans l'environnement sécurisé, donc cette dernière partie ne marchera que si Forever l'ajoute (le rapport le dit).
 - Les fonctions minutées (hover, undo) reposent sur `RegisterAutoHide` ; un auto-test au chargement vérifie qu'il marche, sinon elles restent coupées. Sur Forever il ne marche pas (`/cnc timers`, 22/11/2026 : jamais déclenché en 20 s, à l'écran comme hors écran), donc hover et undo restent coupés.
-- **Rapport** : l'add-on note ce qui a marché ou bloqué (auto-test, calls envoyés, actions bloquées) dans ses SavedVariables, à la déconnexion ou au `/reload`. `tools/update-cnc.bat` le copie dans le presse-papiers. `/cnc report` en affiche le résumé.
+- **Rapport** : l'add-on note ce qui a marché ou bloqué (auto-test, calls envoyés, actions bloquées) dans ses SavedVariables, à la déconnexion ou au `/reload`. `CnC.cmd` le met sur le Bureau (voir « Débogage automatique »). `/cnc report` en affiche le résumé.
+
+## Débogage automatique
+
+Rien à cliquer, à taper ou à regarder en jeu : tout s'enregistre pendant que tu joues, puis **un double-clic et un fichier à envoyer**.
+
+1. **Jouer.** L'add-on `CnCProbe` (silencieux, installé par `CnC.cmd`) garde en mémoire les 30 dernières secondes de la roue : souris, cases, résultat. Quand quelque chose cloche, il en garde un clip : call jamais revu dans le chat, deux calls différents en moins de 4 s, annulation après un choix, relâché sans rien envoyer, BG mal reconnu, roue décalée au bord, action bloquée, erreur Lua. Il répond aussi aux questions que seul le vrai jeu peut trancher (`probe/CnCProbe/Tests.lua`) : BG reconnu, pings acceptés, porteurs, état des bases, icônes, ce que Forever cache.
+2. **Double-cliquer sur `CnC.cmd`.** Il crée `CommandAndConquer-rapport.txt` sur le Bureau, puis installe la dernière version.
+3. **Envoyer ce fichier.** `lua5.1 tools/probe_report.lua rapport.txt --clips > docs/PROBE_RESULTS.md` donne les réponses et l'usage de la roue ; les clips vont dans `tools/clips/`, où `tools/probesim.lua` les rejoue dans le faux jeu à chaque push. Un bug vu en jeu devient ainsi un test.
+
+La sonde n'envoie rien, n'affiche rien, et n'enregistre ni nom de joueur ni texte du chat. Elle est faite pour le développement : l'add-on marche sans elle.
+
+Hors du jeu, `tools/clientcheck.lua` compare aussi tout ce que l'add-on utilise (fonctions, événements, icônes) à la description du client Forever publiée par Blizzard.
 
 ## Site
 
@@ -85,7 +97,7 @@ L'ancienne page (`web/`) a été retirée le 23/12/2026 ; elle reste dans l'hist
 
 ## Pourquoi « relâcher pour envoyer »
 
-Testé en jeu le 17/11/2026 (Forever 1.60.1, build 70938) avec `probe/CnCProbe` :
+Testé en jeu le 17/11/2026 (Forever 1.60.1, build 70938) avec l'ancienne sonde manuelle (version 0.6, dans l'historique git) :
 
 | Contexte | Hors BG | Dans le Goulet |
 |---|---|---|
@@ -101,7 +113,7 @@ La roue utilise donc un bouton sécurisé : tout le choix (action, lieu, nombre)
 ## Installer
 
 Copier le dossier `CommandAndConquer` dans `Interface/AddOns/` du client Forever.
-Mises à jour (Windows) : copier `tools/update-cnc.bat` dans `Interface/AddOns/` et le double-cliquer à chaque nouvelle version, puis `/reload` en jeu.
+Mises à jour (Windows) : double-cliquer sur [`CnC.cmd`](tools/CnC.cmd), posé n'importe où. Il trouve le jeu, met le rapport sur le Bureau, installe la dernière version (avec la sonde) et se met à jour lui-même. L'ancien `update-cnc.bat` le pose sur le Bureau et le lance.
 
 Ensuite :
 
@@ -117,9 +129,12 @@ Ensuite :
 | Dossier | Rôle |
 |---|---|
 | `CommandAndConquer/` | L'add-on |
-| `probe/CnCProbe/` | Add-on de test : qu'est-ce qu'un add-on a le droit d'envoyer, et où |
+| `probe/CnCProbe/` | La sonde : enregistreur silencieux de la roue (voir « Débogage automatique ») |
 | `.github/workflows/test.yml` | Tests automatiques à chaque push : syntaxe Lua, fichiers des `.toc`, icônes, simulation de la roue |
-| `tools/update-cnc.bat` | Mise à jour en un double-clic depuis GitHub (Windows), à placer dans `Interface/AddOns/` |
+| `tools/CnC.cmd` | Rapport et mise à jour en un double-clic (Windows). `tools/update-cnc.bat`, l'ancien, passe le relais. Testés sur un vrai Windows par `windows.yml` |
+| `tools/probe_report.lua`, `tools/clips/` | Lit le rapport : réponses, usage, clips à rejouer |
+| `tools/probesim.lua`, `tools/sim/replay.lua` | Test hors jeu de la sonde, et relecture des clips |
+| `tools/clientcheck.lua`, `tools/client_api.lua`, `tools/data/` | L'add-on comparé à la description du client Forever |
 | `tools/sim/wowemu.lua` | Émulation de l'API WoW (cadres, souris, raccourcis, code sécurisé, macros), partagée par les tests et le site |
 | `tools/wheelsim.lua` | Test hors jeu de la roue : `lua5.1 tools/wheelsim.lua` (et `npm ci --prefix tools && node tools/websim-check.mjs` : le même test en Lua 5.4, moteur du site) |
 | `tools/situations/` | Situations de jeu et le call attendu (Goulet, Arathi) : le test vérifie que chacune existe encore dans la roue |

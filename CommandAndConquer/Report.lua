@@ -1,5 +1,5 @@
 -- Test report, written to the SavedVariables (CnCDB.report) at logout or
--- /reload. tools/update-cnc.bat copies it to the clipboard so Dany can
+-- /reload. tools/CnC.cmd puts it in one file on the desktop so Dany can
 -- paste it to Claude. No in-game window: Forever's chat is too small to
 -- copy from (decision 18/11/2026).
 --

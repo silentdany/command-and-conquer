@@ -1,8 +1,11 @@
 ## Interface: 16001
 ## Title: Command & Conquer - Probe
-## Notes: Test : un add-on peut-il écrire en /bg sur ce client ?
+## Notes: Silent recorder for Command & Conquer: nothing to click, nothing on screen, nothing sent.
 ## Author: silentdany
-## Version: 0.6.0
+## Version: 1.0.0
+## Dependencies: CommandAndConquer
 ## SavedVariables: CnCProbeDB
 
 CnCProbe.lua
+Recorder.lua
+Tests.lua

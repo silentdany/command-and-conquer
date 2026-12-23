@@ -1,0 +1,16 @@
+# The script of the player, on a real Windows with a fake game folder.
+name: Windows script
+
+on:
+  push:
+    paths: ["tools/CnC.cmd", "tools/update-cnc.bat", "tools/test_windows.ps1", ".github/workflows/windows.yml"]
+
+jobs:
+  script:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Double-click, twice, then the old updater
+        shell: powershell
+        run: .\tools\test_windows.ps1

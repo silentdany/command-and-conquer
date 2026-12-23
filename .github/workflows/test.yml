@@ -13,7 +13,7 @@ jobs:
       - name: Install Lua 5.1 (WoW's Lua version)
         run: sudo apt-get update && sudo apt-get install -y lua5.1
 
-      - name: Syntax check (add-on, test add-on, tools)
+      - name: Syntax check (add-on, probe, tools)
         run: |
           for f in CommandAndConquer/*.lua probe/CnCProbe/*.lua tools/*.lua tools/sim/*.lua; do
             luac5.1 -p "$f"
@@ -53,6 +53,12 @@ jobs:
 
       - name: Wheel simulation, Lua 5.1 (WoW API and secure snippets emulated)
         run: lua5.1 tools/wheelsim.lua
+
+      - name: Silent recorder, its report, and the clips of real games played again
+        run: lua5.1 tools/probesim.lua
+
+      - name: Everything we use exists in the real client
+        run: lua5.1 tools/clientcheck.lua
 
       - uses: actions/setup-node@v4
         with:

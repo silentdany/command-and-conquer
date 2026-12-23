@@ -1,45 +1,24 @@
 @echo off
-rem Met a jour Command & Conquer depuis GitHub.
-rem A placer dans le dossier Interface\AddOns de Forever, puis double-cliquer.
-rem Met aussi a jour l'add-on de test CnCProbe s'il est installe.
-rem Copie ensuite le rapport de test de la derniere session (SavedVariables)
-rem dans le presse-papiers : il suffit de le coller a Claude.
+rem Remplace par CnC.cmd : ce fichier le pose sur le Bureau et le lance.
+rem Ensuite, seul CnC.cmd sert (rapport et mise a jour en un double-clic).
 setlocal
-for %%I in ("%~dp0.") do set "DIRNAME=%%~nxI"
-if /I not "%DIRNAME%"=="AddOns" (
-  echo Ce fichier doit etre dans le dossier Interface\AddOns.
-  pause
-  exit /b 1
-)
-set "BRANCH=main"
-set "URL=https://github.com/silentdany/command-and-conquer/archive/refs/heads/%BRANCH%.zip"
-set "TMPZIP=%TEMP%\cnc-update.zip"
-set "TMPDIR=%TEMP%\cnc-update"
+set "AT=%~dp0"
+if not defined CNC_URL set "CNC_URL=https://raw.githubusercontent.com/silentdany/command-and-conquer/main/tools/CnC.cmd"
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$ErrorActionPreference = 'Stop';" ^
-  "Invoke-WebRequest -UseBasicParsing -Uri '%URL%' -OutFile '%TMPZIP%';" ^
-  "if (Test-Path '%TMPDIR%') { Remove-Item -Recurse -Force '%TMPDIR%' };" ^
-  "Expand-Archive -Path '%TMPZIP%' -DestinationPath '%TMPDIR%';" ^
-  "$root = (Get-ChildItem '%TMPDIR%' | Select-Object -First 1).FullName;" ^
-  "$src = Join-Path $root 'CommandAndConquer';" ^
-  "$dst = Join-Path '%~dp0' 'CommandAndConquer';" ^
-  "if (Test-Path $dst) { Remove-Item -Recurse -Force $dst };" ^
-  "Copy-Item -Recurse $src $dst;" ^
-  "$probe = Join-Path '%~dp0' 'CnCProbe';" ^
-  "if (Test-Path $probe) { Remove-Item -Recurse -Force $probe; Copy-Item -Recurse (Join-Path $root 'probe\CnCProbe') $probe; Write-Host 'CnCProbe mis a jour.' };" ^
-  "Copy-Item (Join-Path $root 'tools\update-cnc.bat') (Join-Path '%~dp0' 'update-cnc.new.bat') -Force;" ^
-  "$v = (Select-String -Path (Join-Path $dst 'CommandAndConquer.toc') -Pattern '^## Version: (.*)').Matches[0].Groups[1].Value;" ^
-  "Write-Host ('Command & Conquer ' + $v + ' installe. Tape /reload en jeu.');" ^
-  "$wtf = Join-Path (Resolve-Path (Join-Path '%~dp0' '..\..')).Path 'WTF\Account';" ^
-  "if (Test-Path $wtf) {" ^
-  "  $files = @('CommandAndConquer.lua', 'CnCProbe.lua') | ForEach-Object { Get-ChildItem -Path $wtf -Recurse -Filter $_ -ErrorAction SilentlyContinue | Where-Object { $_.DirectoryName -like '*SavedVariables' } | Sort-Object LastWriteTime -Descending | Select-Object -First 1 } | Where-Object { $_ };" ^
-  "  if ($files) { ($files | ForEach-Object { '-- ' + $_.FullName; Get-Content -Raw $_.FullName }) -join [Environment]::NewLine | Set-Clipboard; Write-Host 'Rapport de la derniere session copie dans le presse-papiers : colle-le a Claude.' }" ^
-  "  else { Write-Host 'Pas encore de rapport (il est ecrit a la deconnexion ou au /reload).' }" ^
-  "}"
-if errorlevel 1 echo La mise a jour a echoue (voir le message ci-dessus).
-if exist "%~dp0update-cnc.new.bat" (
-  rem Le script se met a jour lui-meme en dernier (cmd lit le .bat au fil de l'eau).
-  pause
-  move /y "%~dp0update-cnc.new.bat" "%~f0" >nul & exit /b
+  "$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue';" ^
+  "[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12;" ^
+  "$app = $env:CNC_APP; if (-not $app) { $app = Join-Path $env:LOCALAPPDATA 'CommandAndConquer' };" ^
+  "$desk = $env:CNC_DESKTOP; if (-not $desk) { $desk = [Environment]::GetFolderPath('Desktop') };" ^
+  "New-Item -ItemType Directory -Force -Path $app | Out-Null;" ^
+  "[IO.File]::WriteAllText((Join-Path $app 'game.txt'), $env:AT);" ^
+  "$got = Join-Path $app 'CnC.cmd';" ^
+  "(New-Object Net.WebClient).DownloadFile($env:CNC_URL, $got);" ^
+  "$text = [IO.File]::ReadAllText($got, [Text.Encoding]::UTF8) -replace '\r?\n', ([string][char]13 + [char]10);" ^
+  "$to = Join-Path $desk 'CnC.cmd';" ^
+  "[IO.File]::WriteAllText($to, $text);" ^
+  "Write-Host '  CnC.cmd est sur ton Bureau : la prochaine fois, double-clique seulement lui.';" ^
+  "& cmd.exe /c ([char]34 + [char]34 + $to + [char]34 + [char]34)"
+if errorlevel 1 (
+  echo   Le telechargement a echoue. Envoie une capture de cette fenetre dans la conversation.
+  if not defined CNC_TEST pause
 )
-pause
