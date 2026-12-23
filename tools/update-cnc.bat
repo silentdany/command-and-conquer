@@ -17,7 +17,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$to = Join-Path $desk 'CnC.cmd';" ^
   "[IO.File]::WriteAllText($to, $text);" ^
   "Write-Host '  CnC.cmd est sur ton Bureau : la prochaine fois, double-clique seulement lui.';" ^
-  "& cmd.exe /c ([char]34 + [char]34 + $to + [char]34 + [char]34)"
+  "& $to; exit 0"
 if errorlevel 1 (
   echo   Le telechargement a echoue. Envoie une capture de cette fenetre dans la conversation.
   if not defined CNC_TEST pause
