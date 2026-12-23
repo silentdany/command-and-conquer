@@ -135,7 +135,8 @@ local QUESTIONS = {
         local name = (onCarrier and "the carrier" or d.unit == "target" and "the target" or tostring(d.unit))
           .. (d.error and ", refused: " .. tostring(d.error) or d.chat and ", seen in the chat" or "")
         count[name] = (count[name] or 0) + 1
-        total = total + 1
+        -- The target or nobody: the game showed no carrier of that side.
+        if onCarrier then total = total + 1 end
         if onCarrier and row.ok then good = good + 1 end
       end
     end

@@ -106,6 +106,7 @@ Testé en jeu le 17/11/2026 (Forever 1.60.1, build 70938) avec l'ancienne sonde 
 | Lecture du chat par un add-on | OK | Contenu caché (« secret ») |
 | Macro `/ping [@cible]` lancée par le bouton sécurisé | — | **OK** |
 | Position du joueur sur la carte (`C_Map`, `UnitPosition`) | — | Indisponible |
+| Macro `/ping [@arena1]` ou `[@arena2]` (les porteurs, sans les cibler), vérifiée le 23/12/2026 (0.11.3) | — | **OK** |
 | Ping de minicarte par un add-on (`Minimap:PingLocation`) | — | Bloqué (`ADDON_ACTION_BLOCKED`) |
 
 La roue utilise donc un bouton sécurisé : tout le choix (action, lieu, nombre) se fait dans l'environnement sécurisé du jeu, et la macro part au relâchement de la touche, qui est une action du joueur.

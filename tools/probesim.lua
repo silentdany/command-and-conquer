@@ -239,6 +239,15 @@ local two = Report.Answers({ asked = "2/1.0.1/0.12", results = {
 } })
 check(two[2][3] == "YES" and two[2][4]:find("[with 2, probe 1.0.0, add-on 0.11]", 1, true), two[2][4])
 check(two[3][3] == "YES" and not two[3][4]:find("with 2", 1, true), two[3][4])
+-- No carrier shown by the game: a ping on nobody is no failure, a refused one is.
+local function pinged(refused)
+  for _, row in ipairs(Report.Answers({ asked = "2/1/1", results = {
+    { test = "B03", ok = not refused, v = "2/1/1", data = { bg = true, unit = "arena1", error = refused } },
+    { test = "B03", ok = true, v = "2/1/1", data = { bg = true, unit = "nobody" } },
+  } })) do if row[2] == "Who is pinged" then return row[3], row[4] end end
+end
+check(pinged() == "YES" and select(2, pinged()):find("nobody: 1", 1, true), tostring(pinged()))
+check(pinged("no") == "NO", tostring(pinged("no")))
 local journal = table.concat(Report.Journal({
   "23:59:50 [zone] entered a battleground: Warsong Gulch (instanceID; x), wheel WSG",
   "23:59:55 [call] BG WSG cancel:  (2)",
