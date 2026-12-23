@@ -533,10 +533,10 @@ ns.ICONS = {
   ramp = 236761,    -- Achievement_Zone_ElwynnForest
   mid = 236396,     -- Achievement_BG_winWSG
   gy = 236399,      -- Achievement_BG_Xkills_AVgraveyard
-  tunnel = 5260435, -- PVP_Burrow
+  tunnel = 6025441, -- UI_Delves (a cave entrance)
   -- Arathi Basin
   bs = 136241,      -- Trade_BlackSmithing
-  gm = 236389,      -- Achievement_BG_winAV_bothmines
+  gm = 134571,      -- INV_Ore_Gold_01
   farm = 975737,    -- Garrison_Building_Barn
   lm = 975739,      -- Garrison_Building_Lumbermill
   st = 975744,      -- Garrison_Building_Stables
