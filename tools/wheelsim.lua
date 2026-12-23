@@ -354,13 +354,14 @@ Emu.setBG(true)
 
 print("== 11b. Which battleground: Arathi Basin gets its own wheel")
 -- Dany, 19/12/2026: in Arathi the add-on still sent WSG calls to /bg.
-local R7 = W.rings[ns.RING_AB_PLACES]
+local R7 = W.rings[ns.RING_BASES]
 local function lastPrint() drain(); local e = log.print[#log.print]; return e and e[2] or "" end
 local AB_WARN = "WARN: 3 enemies coming at BLACKSMITH"
 for _, bg in ipairs({
   { 529, "Arathi Basin" },     -- Classic instanceID
   { 2107, "Arathi Basin" },    -- modern instanceID
-  { 0, "Bassin Arathi" },      -- French client, unknown ID: the name
+  { 0, "Bassin d'Arathi" },    -- French client, no ID: the name
+  { 0, "Bassin d\226\128\153Arathi" }, -- same, curly apostrophe
   { 99999, "Arathi Basin" },   -- unknown ID, English name
 }) do
   wait(1.1)
@@ -374,6 +375,29 @@ for _, bg in ipairs({
   Emu.setBG(true) -- back to Warsong Gulch
   check(W.map == "WSG" and lastPrint():find("Warsong Gulch: Warsong Gulch wheel, calls go to /bg", 1, true), lastPrint())
 end
+-- Darkspear Islands: map 2997 in Forever's client data.
+for _, bg in ipairs({
+  { 2997, "Darkspear Islands" }, { 0, "Darkspear Islands" },
+  { 0, "\195\142les des Sombrelances" }, { 2997, "Îles des Sombrelances" },
+}) do
+  wait(1.1)
+  Emu.setBG(false)
+  Emu.setBG(true, bg[1], bg[2])
+  check(ns.CurrentBattleground() == "DI" and W.map == "DI", bg[2] .. " seen as " .. tostring(ns.CurrentBattleground()))
+  check(lastPrint():find("Darkspear Islands: Darkspear Islands wheel, calls go to /bg.", 1, true), lastPrint())
+  check(call({ 1, 5 }, { 7, 4 }, { 4, 4 }) == "WARN: 3 enemies coming at CAMP", lastChat())
+  check(lastMacro() == "/bg WARN: 3 enemies coming at CAMP", lastMacro())
+end
+-- Another battleground Forever has or could add: never the wrong wheel in /bg.
+for _, bg in ipairs({ { 3005, "Battle for Gilneas", "BFG" }, { 0, "Bataille de Gilnéas", "BFG" }, { 12345, "?", "OTHER" } }) do
+  wait(1.1)
+  Emu.setBG(false)
+  Emu.setBG(true, bg[1], bg[2])
+  check(ns.CurrentBattleground() == bg[3], bg[2] .. " seen as " .. tostring(ns.CurrentBattleground()))
+  check(lastPrint():find("no wheel for this battleground yet", 1, true), lastPrint())
+  check(call({ 1, 3 }, { 6, 3 }) == "CAP: emergency, our flag is home, cap now", lastChat())
+  check(lastMacro():match("^/w "), "whispered in " .. bg[2] .. ": " .. lastMacro())
+end
 -- Alterac: no wheel, nothing to /bg.
 wait(1.1)
 Emu.setBG(true, 30, "Alterac Valley")
@@ -381,7 +405,7 @@ check(ns.CurrentBattleground() == "AV" and W.map == "WSG", tostring(W.map))
 check(lastPrint():find("Alterac Valley: no wheel for this battleground yet", 1, true), lastPrint())
 check(call({ 1, 3 }, { 6, 3 }) == "CAP: emergency, our flag is home, cap now", lastChat())
 check(lastMacro():match("^/w Elemente%-Venera CAP"), "whispered in Alterac: " .. lastMacro())
-for _, bg in ipairs({ { 489, "Warsong Gulch" }, { 2106, "Warsong Gulch" }, { 0, "Goulet des Chanteguerres" }, { 12345, "?" } }) do
+for _, bg in ipairs({ { 489, "Warsong Gulch" }, { 2106, "Warsong Gulch" }, { 0, "Goulet des Chanteguerres" }, { 0, "?" } }) do
   wait(1.1)
   Emu.setBG(false)
   Emu.setBG(true, bg[1], bg[2])
@@ -420,7 +444,7 @@ end
 for i, key in ipairs({ "BS", "GM", "FARM", "LM", "ST" }) do
   check(abTree.views["1"].nodes[i].key == key and abTree.views["1"].nodes[i].side == "neutral", "AB base " .. i)
 end
-check(abTree.views["1"].ring == ns.RING_AB_PLACES and R7.nodes[5] and not R7.nodes[6], "5 bases on ring 7")
+check(abTree.views["1"].ring == ns.RING_BASES and R7.nodes[5] and not R7.nodes[6], "5 bases on ring 7")
 abCall("RETAKE > LM", "RETAKE: they are capping LUMBER MILL, retake it now")
 abCall("RETAKE > LM > 2", "RETAKE: 2 retake LUMBER MILL now")
 abCall("ATTACK > GM", "ATTACK: go take GOLD MINE")
@@ -471,7 +495,104 @@ for path in pairs(abTree.msgs) do
   if not W.trees.WSG.msgs[path] then check(send:GetAttribute("m" .. path) == nil, "AB left: " .. path) end
 end
 
-print("== 11d. /cnc map: practice wheel outside battlegrounds")
+print("== 11d. Darkspear Islands wheel: Warsong Gulch's actions, 5 places")
+wait(1.1)
+Emu.setBG(true, 2997, "Darkspear Islands")
+local diTree = W.trees.DI
+local function diCall(keys, want, ping)
+  local path = assert(ns.PathFromKeys(diTree, keys), keys)
+  local steps, base = {}, ""
+  for idx in path:gmatch("%d+") do
+    steps[#steps + 1] = { diTree.views[base].ring, tonumber(idx) }
+    base = (base == "") and idx or (base .. "-" .. idx)
+  end
+  wait(1.1)
+  local got = call((table.unpack or unpack)(steps))
+  check(got == want, keys .. " -> " .. tostring(got))
+  check(lastMacro() == "/bg " .. want .. (ping and ("\n" .. ping) or ""), lastMacro())
+end
+for i, action in ipairs(ns.ACTIONS) do
+  check(diTree.views[""].nodes[i].key == action.key, "step 1 is Warsong Gulch's: " .. action.key)
+end
+for i, key in ipairs({ "MID", "TOWER", "RUINS", "CAMP", "COVE" }) do
+  check(diTree.views["1"].nodes[i].key == key and diTree.views["1"].nodes[i].side == "neutral", "DI place " .. i)
+end
+local PING_E, PING_F = "/ping [@target,harm,nodead] attack", "/ping [@target,help,nodead] assist"
+diCall("EFC", "EFC: attack their flag carrier", PING_E)
+diCall("EFC > RUINS", "EFC: their flag carrier is at RUINS", PING_E)
+diCall("ATTACK > TOWER", "ATTACK: go take ABANDONED TOWER")
+diCall("ATTACK > MID > ALL", "ATTACK: everyone go take MID")
+diCall("FC", "FC: escort our carrier", PING_F)
+diCall("FC > DEF", "FC: escort our carrier", PING_F)
+diCall("FC > DEF > MID", "FC: escort our carrier, MID", PING_F)
+diCall("FC > TAKE", "TAKE: the flag is free, take it now")
+diCall("FC > CAP", "CAP: bring the flag to one of our bases")
+diCall("FC > CAP > COVE", "CAP: bring the flag to SHIPWRECK COVE")
+diCall("DEF > CAMP > 2", "DEF: 2 defend CAMP")
+diCall("WARN > COVE", "WARN: enemies coming at SHIPWRECK COVE")
+diCall("WARN > RUINS > 1", "WARN: 1 enemy coming at RUINS")
+diCall("WARN > MID > 0", "WARN: MID clear")
+check(not ns.PathFromKeys(diTree, "FC > CAP > MID"), "no base in the middle to bring the flag to")
+check(not ns.PathFromKeys(diTree, "EFC > CAMP > 2"), "no count on a carrier")
+-- CAP's ring: the empty top sector picks nothing, the center keeps CAP.
+wait(1.1)
+open(); moveTo(R1.nodes[3]); moveTo(R6.nodes[3])
+check(not R7.fills[1]:IsShown() and R7.fills[2]:IsShown(), "no sector on top of CAP's bases")
+check(R7.center.icon:GetTexture() == ns.IconPath("cap"), "CAP in the center of its bases")
+Emu.mouse(Emu.centerOf(R7.nodes[1])); frameStep()
+check(send:GetAttribute("msg") == "CAP: bring the flag to one of our bases", "empty sector ignored")
+check(W.aim == 0, "empty sector not lit: " .. tostring(W.aim))
+release()
+check(lastChat() == "CAP: bring the flag to one of our bases", lastChat())
+-- Direct key 3 opens the FC ring here too.
+wait(1.1)
+open("ALT-TAB"); moveTo(R6.nodes[2]); release("ALT-TAB")
+check(lastChat() == "TAKE: the flag is free, take it now", lastChat())
+-- Nothing of another wheel is left, both ways.
+local function onlyTree(want, name)
+  for _, t in pairs(W.trees) do
+    for path in pairs(t.msgs) do check(send:GetAttribute("m" .. path) == want.msgs[path], name .. " m" .. path) end
+    for path in pairs(t.meMsgs) do check(send:GetAttribute("m!" .. path) == want.meMsgs[path], name .. " m!" .. path) end
+    for path in pairs(t.nexts) do check(send:GetAttribute("next-" .. path) == want.nexts[path], name .. " next-" .. path) end
+    for path in pairs(t.msgs) do
+      check(send:GetAttribute("p" .. path) == (want.msgs[path] and ns.PingLine(want.pings[path], {}) or nil), name .. " p" .. path)
+    end
+  end
+end
+onlyTree(diTree, "DI")
+Emu.setBG(true, 529, "Arathi Basin")
+onlyTree(abTree, "AB")
+Emu.setBG(true)
+onlyTree(W.trees.WSG, "WSG")
+
+print("== 11e. The game's own map icons for the bases")
+local function coords(tex) return tex.texCoord and table.concat(tex.texCoord, ",") or "whole" end
+local function poiCoords(poi) return table.concat({ ns.PoiCoords(poi) }, ",") end
+for map, icons in pairs({ AB = { 26, 16, 31, 21, 36 }, DI = { 45, 150, 217, 31, 145 } }) do
+  wait(1.1)
+  Emu.setBG(true, map == "AB" and 529 or 2997, ns.MAPS[map].name)
+  open(); moveTo(R1.nodes[4])
+  for i, poi in ipairs(icons) do
+    local icon = R7.nodes[i].icon
+    check(icon:GetTexture() == "Interface\\Minimap\\POIIcons" and coords(icon) == poiCoords(poi), map .. " icon " .. i)
+    check(icon.color[1] == 1 and icon.color[2] == 1 and icon.color[3] == 1, "in its own colors")
+  end
+  check(R7.center.icon:GetTexture() == ns.IconPath("def") and coords(R7.center.icon) == "whole", "add-on icon in the center")
+  moveTo(R7.nodes[3])
+  check(coords(R4.center.icon) == poiCoords(icons[3]), "the base picked, in the center of the counts")
+  check(Emu.draw():find("POIIcons", 1, true), "drawn by the emulation")
+  release()
+end
+wait(1.1)
+Emu.setBG(true)
+open(); moveTo(R1.nodes[4]); moveTo(R2.nodes[2])
+check(R4.center.icon:GetTexture() == ns.IconPath("roof") and coords(R4.center.icon) == "whole", "add-on icons whole again in WSG")
+release()
+-- 14 icons a row, 18 px apart, in a 256x512 texture.
+local l, r, t, b = ns.PoiCoords(217)
+check(l * 256 == 127 and r * 256 == 143 and t * 512 == 271 and b * 512 == 287, "Ruins cell")
+
+print("== 11f. /cnc map: practice wheel outside battlegrounds")
 wait(1.1)
 Emu.setBG(false)
 SlashCmdList.COMMANDANDCONQUER("map ab")
@@ -482,8 +603,16 @@ Emu.setBG(true) -- Warsong Gulch picks its wheel whatever the practice wheel
 check(W.map == "WSG", "WSG in WSG")
 SlashCmdList.COMMANDANDCONQUER("map wsg")
 check(W.map == "WSG" and CnCDB.practiceMap == "WSG", "practice wheel back to WSG")
+Emu.setBG(false)
+SlashCmdList.COMMANDANDCONQUER("map di")
+check(W.map == "DI" and CnCDB.practiceMap == "DI", "Darkspear Islands practice wheel")
+CnCDB.practiceMap = "GONE" -- saved by another version of the add-on
+Emu.setBG(true); Emu.setBG(false)
+check(W.map == "WSG", "unknown practice wheel saved: Warsong Gulch")
+SlashCmdList.COMMANDANDCONQUER("map wsg")
+Emu.setBG(true)
 SlashCmdList.COMMANDANDCONQUER("map xyz")
-check(lastPrint():find("usage: /cnc map", 1, true), lastPrint())
+check(lastPrint():find("usage: /cnc map wsg|ab|di ", 1, true), lastPrint())
 Emu.setCombat(true)
 SlashCmdList.COMMANDANDCONQUER("map ab")
 check(CnCDB.practiceMap == "WSG" and lastPrint():find("in combat", 1, true), "no change in combat")
@@ -496,6 +625,13 @@ for path, msg in pairs(ns.BuildTree("AB").msgs) do
   check(not msg:find("OUR ") and not msg:find("FLAG"), "no WSG word in AB: " .. msg)
 end
 for path, r in pairs(ns.BuildTree("AB").nexts) do check(ns.BuildTree("AB").views[path].ring == r, "AB view " .. path) end
+for path, msg in pairs(diTree.msgs) do
+  local ping = ns.PingLine(diTree.pings[path], { enemyUnit = "arena1", friendUnit = "arena2" }) or ""
+  check(#("/bg " .. msg .. "\n" .. ping) < 255, "DI " .. path)
+  check(msg:match("^%u+: "), "abbreviation first: " .. msg)
+  check(not msg:find("OUR ") and not msg:find("FLAG ROOM") and not msg:find("RAMP"), "no WSG place in DI: " .. msg)
+end
+for path, r in pairs(diTree.nexts) do check(diTree.views[path].ring == r, "DI view " .. path) end
 local tree = ns.BuildTree()
 local total = 0
 for path, msg in pairs(tree.msgs) do

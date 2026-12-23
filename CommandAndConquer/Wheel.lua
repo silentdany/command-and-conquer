@@ -41,7 +41,7 @@ local RINGS = {
   { n = 6, outer = 150, icon = 40, hit = 52, center = true }, -- 4 counts
   { n = 6, outer = 150, icon = 40, hit = 52, center = true }, -- 5 counts after a side change
   { n = 3, outer = 150, icon = 52, hit = 66, center = true }, -- 6 FC: DEF, TAKE, CAP (v0.9.1)
-  { n = 5, outer = 165, icon = 44, hit = 56, center = true }, -- 7 Arathi Basin: the 5 bases (v0.10)
+  { n = 5, outer = 165, icon = 44, hit = 56, center = true }, -- 7 the 5 bases: Arathi Basin (v0.10), Darkspear Islands (v0.11)
 }
 W.RINGS = RINGS
 local INNER_RATIO = 0.32 -- inner radius / outer radius, baked in the textures
@@ -823,8 +823,16 @@ local function showNode(node, info, spec)
     node.icon:Hide()
     return
   end
-  if info.icon then
+  if info.poi then
+    -- The game's own map icon, in its own colors.
+    node.icon:SetTexture(ns.POI_TEXTURE)
+    node.icon:SetTexCoord(ns.PoiCoords(info.poi))
+    node.icon:SetSize(spec.icon, spec.icon)
+    setColor(node.icon, COLOR_WHITE)
+    node.icon:Show()
+  elseif info.icon then
     node.icon:SetTexture(ns.IconPath(info.icon))
+    node.icon:SetTexCoord(0, 1, 0, 1)
     node.icon:SetSize(spec.icon, spec.icon)
     setColor(node.icon, COLOR_SIDE[info.side] or COLOR_WHITE)
     node.icon:Show()
@@ -858,7 +866,7 @@ function W:ShowView(r, base)
     showNode(node, info, spec)
   end
   if ring.center then
-    showNode(ring.center, view.center and { icon = view.center.icon, side = view.center.side } or nil, { icon = 36 })
+    showNode(ring.center, view.center and { icon = view.center.icon, poi = view.center.poi, side = view.center.side } or nil, { icon = 36 })
   end
 end
 

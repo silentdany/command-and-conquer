@@ -1,21 +1,21 @@
 # Command & Conquer
 
-Add-on WoW: Forever (interface 16001) pour lancer des calls en Warsong Gulch et en Arathi Basin avec une roue radiale.
+Add-on WoW: Forever (interface 16001) pour lancer des calls en Warsong Gulch, en Arathi Basin et aux îles Darkspear avec une roue radiale.
 Tout l'add-on est en anglais pour le moment.
 
-**Geste : tenir la touche, glisser, relâcher.** Version 0.10.0 (roue Arathi Basin, 20/12/2026 ; Goulet : retours de jeu de Dany du 04/12 puis du 07/12/2026, sur la refonte 0.8 du 19/11) : tout tourne autour des deux porteurs, plus des ordres très simples.
+**Geste : tenir la touche, glisser, relâcher.** Version 0.11.0 (roue des îles Darkspear et icônes du jeu, 23/12/2026 ; roue Arathi Basin, 20/12/2026 ; Goulet : retours de jeu de Dany du 04/12 puis du 07/12/2026, sur la refonte 0.8 du 19/11) : tout tourne autour des deux porteurs, plus des ordres très simples.
 
 1. Tenir la touche de la roue : la roue s'ouvre sous le curseur.
 2. Étape 1, 5 cases en pentagone : **EFC** (leur porteur, en haut), **ATTACK** (haut droite), **FC** (notre porteur, bas droite), **DEF** (bas gauche), **WARN** (haut gauche, ex INC). Attaque à droite, défense à gauche, urgence en haut.
 3. Étape 2, les lieux en « pyramide », même disposition partout : salle du drapeau en haut, toit en haut à droite, rampe en bas à droite, mid en bas, cimetière (GY) en bas à gauche, tunnel en haut à gauche.
-4. Relâcher : le message part en /bg (seulement au Goulet ; ailleurs, autres BG compris, il est chuchoté à soi-même, voir plus bas). Seuls les calls sur les porteurs (EFC, FC) ajoutent un ping (depuis la 0.9.1 : un ordre sur un lieu pinguait un ennemi au hasard).
+4. Relâcher : le message part en /bg (dans les BG qui ont leur roue ; ailleurs, il est chuchoté à soi-même, voir plus bas). Seuls les calls sur les porteurs (EFC, FC) ajoutent un ping (depuis la 0.9.1 : un ordre sur un lieu pinguait un ennemi au hasard).
 5. Annuler : relâcher avec le curseur dans l'**anneau rouge** autour de la roue, à n'importe quelle étape. Rien ne part (ni message, ni ping). L'anneau, discret, s'allume et grossit quand le curseur y entre.
 
-**Quel BG** : l'add-on reconnaît le BG en entrant (instanceID Classic ou moderne, sinon le nom anglais ou français) et prend la roue qui va avec : Goulet ou Arathi (0.10). Dans les deux, les calls partent en /bg. En Alterac (pas encore de roue), rien ne part en /bg : les calls sont chuchotés à soi-même et le chat le dit. Hors BG, `/cnc map wsg|ab` choisit la roue d'entraînement. Le rapport note l'instanceID lu en entrant, pour confirmer les IDs de Forever.
+**Quel BG** : l'add-on reconnaît le BG en entrant (instanceID, sinon le nom anglais ou français) et prend la roue qui va avec : Goulet, Arathi (0.10) ou îles Darkspear (0.11). Dans les trois, les calls partent en /bg. En Alterac, à Gilnéas ou dans un BG inconnu (pas de roue), rien ne part en /bg : les calls sont chuchotés à soi-même et le chat le dit. Hors BG, `/cnc map wsg|ab|di` choisit la roue d'entraînement. Les IDs viennent des fichiers du client Forever (489, 529, 2997, 30, 3005) ; le rapport note celui lu en entrant.
 
 ### Roue Arathi Basin (0.10)
 
-Pas de drapeau à porter : ni EFC, ni FC, ni côté (une base change de main pendant la partie, son icône reste blanche). Mêmes réflexes qu'au Goulet : ATTACK en haut à droite, DEF en bas à gauche, WARN en haut à gauche (avec son 0 = « clear »), donc les touches directes 2, 4 et 5 font la même chose sur les deux cartes.
+Pas de drapeau à porter : ni EFC, ni FC, ni côté (une base change de main pendant la partie, son icône reste grise). Mêmes réflexes qu'au Goulet : ATTACK en haut à droite, DEF en bas à gauche, WARN en haut à gauche (avec son 0 = « clear »), donc les touches directes 2, 4 et 5 font la même chose sur les deux cartes.
 
 1. Étape 1 : **RETAKE** en haut (ils sont en train de la prendre), **ATTACK** haut droite, **HELP** bas droite (on se bat à une base, venez), **DEF** bas gauche, **WARN** haut gauche.
 2. Étape 2, les 5 bases placées comme sur la carte, nord en haut pour les deux factions (comme la minicarte) : **BS** en haut (le centre est la zone morte), **GM** haut droite (NE), **FARM** bas droite (SE), **LM** bas gauche (SO), **ST** haut gauche (NO).
@@ -29,7 +29,27 @@ Pas de drapeau à porter : ni EFC, ni FC, ni côté (une base change de main pen
 | DEF | `DEF: defend STABLES` | `DEF: 2 defend STABLES` |
 | WARN | `WARN: enemies coming at BLACKSMITH` | `WARN: 3 enemies coming at BLACKSMITH`, **0** : `WARN: BLACKSMITH clear` |
 
+Depuis la 0.11, les bases ont les **icônes du jeu**, celles de la carte et de la minicarte, dans leur version neutre (grise). L'add-on les lit dans le jeu (`Interface\Minimap\POIIcons`), il n'en embarque aucune copie.
+
 Détails et sources : [docs/recherche-arathi.md](docs/recherche-arathi.md).
+
+### Roue des îles Darkspear (0.11)
+
+Quatre bases à tenir et un drapeau neutre au centre, à rapporter dans une de nos bases. L'étape 1 est **la même qu'au Goulet** (EFC, ATTACK, FC, DEF, WARN) ; l'étape 2 place les lieux comme sur la carte, nord en haut : **MID** (le drapeau) en haut, **TOWER** haut droite (NE), **RUINS** bas droite (SE), **CAMP** bas gauche (SO), **COVE** haut gauche (NO). Icônes du jeu, pas de côté.
+
+| Action | Sans lieu | Avec un lieu | Avec un nombre |
+|---|---|---|---|
+| EFC | `EFC: attack their flag carrier` + ping | `EFC: their flag carrier is at RUINS` + ping | — |
+| ATTACK | — | `ATTACK: go take ABANDONED TOWER` | `ATTACK: everyone go take MID` |
+| FC > DEF | `FC: escort our carrier` + ping | `FC: escort our carrier, CAMP` + ping | — |
+| FC > TAKE | `TAKE: the flag is free, take it now` | — | — |
+| FC > CAP | `CAP: bring the flag to one of our bases` | `CAP: bring the flag to SHIPWRECK COVE` | — |
+| DEF | — | `DEF: defend CAMP` | `DEF: 2 defend CAMP` |
+| WARN | — | `WARN: enemies coming at RUINS` | `WARN: 3 enemies coming at RUINS`, **0** : `WARN: RUINS clear` |
+
+Détails et sources : [docs/recherche-sombrelances.md](docs/recherche-sombrelances.md).
+
+### Écran, couleurs et messages
 
 La roue s'ouvre sous le curseur, puis chaque anneau sur la case choisie ; près d'un bord de l'écran, l'anneau (le premier aussi, depuis la 0.8.2) s'ouvre décalé juste assez pour rester entier. Si une case se retrouve alors sous le curseur, elle n'est prise qu'après un vrai mouvement. Chaque décalage est noté dans le rapport (`[fit ...]`, ou `norect` si le jeu ne donne pas la position des cases).
 
@@ -59,6 +79,8 @@ Touches directes (Échap > Raccourcis > AddOns), par position depuis la 0.9 pour
 
 ## Page d'entraînement (simulateur)
 
+> Le site public, https://cnc.accura.dev, est maintenant dans le dépôt [cnc-site](https://github.com/silentdany/cnc-site) : landing page, bac à sable et terrain d'entraînement (Goulet, Arathi, îles Darkspear). Il télécharge l'add-on à chaque build. La page `web/` ci-dessous est l'ancienne version : elle marche toujours (Goulet et Arathi), mais ne reçoit plus de nouveautés.
+
 `web/` : une page où l'on s'entraîne à faire ses calls, sans lancer WoW. **La roue de la page, c'est la roue de l'add-on** : le navigateur exécute les vrais fichiers Lua de l'add-on (Data.lua, Wheel.lua, Core.lua… dans l'ordre du `.toc`) avec [wasmoon](https://github.com/ceifa/wasmoon), sur la même émulation de l'API WoW que les tests (`tools/sim/wowemu.lua`), avec les mêmes textures (exportées en PNG).
 
 - **Entraînement** : une situation au hasard (croquis de la carte + consigne), la page compare le call envoyé au call attendu, mesure le temps, compte les erreurs, garde les meilleurs temps (navigateur). `N` = situation suivante.
@@ -66,7 +88,7 @@ Touches directes (Échap > Raccourcis > AddOns), par position depuis la 0.9 pour
 - **Goulet ou Arathi** (boutons `Warsong` / `Arathi` en bas à droite, ou `?bg=ab` dans l'adresse) : la page change de BG émulé, l'add-on reconnaît le BG et prend sa roue tout seul, comme en jeu. Situations, minicarte (les 5 bases, nord en haut, couleur = qui tient la base), score (ressources sur 2000 en Arathi) et barre d'action suivent. Pas de changement en combat, comme la roue en jeu.
 - Touches : `Tab` ou `Espace` tenu, `1` à `5` pour les touches directes.
 - Situations : [web/situations.txt](web/situations.txt) (Goulet) et [web/situations-ab.txt](web/situations-ab.txt) (Arathi, 22 situations), une ligne par situation, avec le call attendu en touches de la roue (`WARN > TUN > 3`, `RETAKE > LM`). Les tests vérifient que chaque situation existe encore dans la roue de son BG.
-- Site : landing page de l'add-on (`web/landing/`) sur https://cnc.accura.dev, page d'entraînement sous `/training-ground/`. Vercel reconstruit et publie à chaque push (`vercel.json`, build en Node seul : `tools/tga2png.mjs` convertit les textures).
+- Site : landing page de l'add-on (`web/landing/`) (ancienne version), page d'entraînement sous `/training-ground/`. Vercel reconstruit et publie à chaque push (`vercel.json`, build en Node seul : `tools/tga2png.mjs` convertit les textures).
 - Habillage : les deux pages ressemblent à un écran de jeu Forever (score, minicarte, cadres, chat, barre d'action), tout dessiné en CSS (`web/hud/hud.css`), sur des fonds originaux floutés par zone. Sons synthétisés (`web/sound.js`), coupables. Crédits : [web/CREDITS.md](web/CREDITS.md).
 - En local : `npm ci --prefix web && node tools/build-web.mjs && python3 -m http.server -d _site`.
 
@@ -111,7 +133,7 @@ Ensuite :
 | `tools/wheelsim.lua` | Test hors jeu de la roue : `lua5.1 tools/wheelsim.lua` (et `node tools/websim-check.mjs` : le même test en Lua 5.4, moteur de la page) |
 | `web/`, `web/landing/`, `tools/build-web.mjs`, `vercel.json` | Page d'entraînement, landing page, construction et publication (Vercel) |
 | `tools/make_media.py` | Génère les textures de la roue et les icônes (game-icons.net, CC BY 3.0, voir `CommandAndConquer/CREDITS.md`) |
-| `docs/` | Carte v3 (historique ; la carte actuelle est Data.lua), recherche Arathi Basin et roue par BG (`recherche-arathi.md`) |
+| `docs/` | Carte v3 (historique ; la carte actuelle est Data.lua), recherche Arathi Basin et roue par BG (`recherche-arathi.md`), îles Darkspear et icônes du jeu (`recherche-sombrelances.md`) |
 
 ## Jalons
 
@@ -121,4 +143,6 @@ Ensuite :
 | 2. Prototype de la roue (étapes 1 à 3) | v0.5 : 6 options par roue, SCOUT, EFC avec côté et escorteurs, étapes après la 2e optionnelles (clic droit abandonné : non fonctionnel sur Forever) |
 | 3. Premier essai en BG réel | Fait (17/11) : les calls partent dans le canal Instance |
 | 4. Refonte v0.8 (porteurs, pentagone, couleurs de côté) et page d'entraînement | Fait (20 au 22/11), testée en jeu |
-| 5. v0.9 : anneau rouge d'annulation, WARN, salle du drapeau pour EFC, touches par position | Codé le 04/12, à tester en jeu |
+| 5. v0.9 : anneau rouge d'annulation, WARN, salle du drapeau pour EFC, touches par position | Fait, testé en jeu (07/12) |
+| 6. v0.10 : une roue par BG, Arathi Basin | Codé le 20/12 |
+| 7. v0.11 : icônes du jeu pour les bases, îles Darkspear | Codé le 23/12, à tester en jeu |

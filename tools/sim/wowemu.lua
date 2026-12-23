@@ -323,6 +323,10 @@ function Region:GetTexture() return self.texture end
 function Region:SetVertexColor(r, g, b, a) self.color = { r, g, b, a or 1 } end
 function Region:SetTextColor(r, g, b, a) self.color = { r, g, b, a or 1 } end
 function Region:SetRotation(a) self.rotation = a end
+-- Four values only (left, right, top, bottom), as the add-on uses it.
+function Region:SetTexCoord(l, r, t, b)
+  if l == 0 and r == 1 and t == 0 and b == 1 then self.texCoord = nil else self.texCoord = { l, r, t, b } end
+end
 function Region:SetSize(w, h) self.width, self.height = w, h end
 function Region:SetWidth(w) self.width = w end
 function Region:SetHeight(h) self.height = h end
@@ -752,7 +756,8 @@ function Emu.takeOutput()
 end
 
 -- What is on screen, back to front, one region per line:
---   T  texture  centerX centerY width height rotation r g b a
+--   T  texture  centerX centerY width height rotation r g b a [left right top bottom]
+--      (the last four only for a part of a texture: SetTexCoord)
 --   F  text     anchorX anchorY point size r g b a
 -- Screen units, origin bottom left (as in WoW).
 local function fmt(n) return string.format("%.2f", n) end
@@ -778,8 +783,10 @@ function Emu.draw()
         local l, b, w, h, ax, ay = rect(r)
         if l then
           if r.kind == "Texture" and r.texture and w > 0 and h > 0 then
-            out[#out + 1] = table.concat({ "T", r.texture, fmt(l + w / 2), fmt(b + h / 2), fmt(w), fmt(h),
-              fmt(r.rotation or 0), fmt(c[1]), fmt(c[2]), fmt(c[3]), fmt(a) }, "\t")
+            local line = { "T", r.texture, fmt(l + w / 2), fmt(b + h / 2), fmt(w), fmt(h),
+              fmt(r.rotation or 0), fmt(c[1]), fmt(c[2]), fmt(c[3]), fmt(a) }
+            for i, v in ipairs(r.texCoord or {}) do line[11 + i] = string.format("%.6f", v) end
+            out[#out + 1] = table.concat(line, "\t")
           elseif r.kind == "FontString" and r.text and r.text ~= "" then
             out[#out + 1] = table.concat({ "F", (tostring(r.text):gsub("[\t\n]", " ")), fmt(ax), fmt(ay),
               r.anchor and r.anchor.point or "CENTER", fmt((r.fontSize or 12) * effScale(f)), fmt(c[1]), fmt(c[2]), fmt(c[3]), fmt(a) }, "\t")

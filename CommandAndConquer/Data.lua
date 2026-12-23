@@ -43,13 +43,15 @@
 --
 -- Arathi Basin (v0.10, 20/12/2026): a second wheel, ns.MAPS.AB, picked
 -- by the battleground (Core.lua). See the AB section below.
+-- Darkspear Islands (v0.11, 23/12/2026): a third wheel, ns.MAPS.DI, and the
+-- game's own map icons for the bases. See the DI section below.
 --
 -- This file is plain data plus pure functions: the add-on reads it, the
 -- offline simulation and the training web page run the very same file.
 
 local _, ns = ...
 
-ns.VERSION = "0.10.0"
+ns.VERSION = "0.11.0"
 
 -- Ring indices (see RINGS in Wheel.lua).
 ns.RING_ACTIONS = 1
@@ -58,7 +60,7 @@ ns.RING_SIDE = 3
 ns.RING_COUNT = 4
 ns.RING_COUNT2 = 5 -- count ring opened after a side change (WARN)
 ns.RING_FC = 6     -- FC: DEF, TAKE, CAP (v0.9.1)
-ns.RING_AB_PLACES = 7 -- Arathi Basin: the 5 bases (v0.10)
+ns.RING_BASES = 7  -- 5 places in a pentagon: Arathi Basin (v0.10), Darkspear Islands (v0.11)
 
 ns.OURS, ns.THEIRS, ns.NEUTRAL = "ours", "theirs", "neutral"
 
@@ -200,14 +202,21 @@ ns.ACTIONS = {
 -- factions, like the minimap): BS top (the center is the dead zone),
 -- GM top right (NE), FARM bottom right (SE), LM bottom left (SW),
 -- ST top left (NW). Then the count ring, as in Warsong Gulch.
+--
+-- Icons (v0.11, asked by Dany on 23/12/2026): the ones the game itself puts
+-- on its map and minimap. poi = icon number in the game's own texture
+-- (Interface\\Minimap\\POIIcons, see ns.PoiCoords), here the gray one of each
+-- base: the game's blue and red versions mean "held by", which the wheel
+-- does not know. Numbers read in the Forever client data (AreaPOI, build
+-- 1.60.1.71619, wago.tools).
 ---------------------------------------------------------------------------
 
 ns.AB_PLACES = {
-  { key = "BS", label = "BS", icon = "bs", name = "BLACKSMITH", neutral = true },
-  { key = "GM", label = "GM", icon = "gm", name = "GOLD MINE", neutral = true },
-  { key = "FARM", label = "FARM", icon = "farm", name = "FARM", neutral = true },
-  { key = "LM", label = "LM", icon = "lm", name = "LUMBER MILL", neutral = true },
-  { key = "ST", label = "ST", icon = "st", name = "STABLES", neutral = true },
+  { key = "BS", label = "BS", poi = 26, name = "BLACKSMITH", neutral = true },
+  { key = "GM", label = "GM", poi = 16, name = "GOLD MINE", neutral = true },
+  { key = "FARM", label = "FARM", poi = 31, name = "FARM", neutral = true },
+  { key = "LM", label = "LM", poi = 21, name = "LUMBER MILL", neutral = true },
+  { key = "ST", label = "ST", poi = 36, name = "STABLES", neutral = true },
 }
 
 ns.AB_ACTIONS = {
@@ -247,12 +256,82 @@ ns.AB_ACTIONS = {
   },
 }
 
+---------------------------------------------------------------------------
+-- Darkspear Islands (v0.11, from docs/recherche-sombrelances.md, 23/12/2026)
+--
+-- 15 v 15, 4 bases to hold plus one neutral flag in the middle, to bring to
+-- a base your team holds: carriers as in Warsong Gulch, bases as in Arathi.
+-- Step 1 is therefore exactly Warsong Gulch's: EFC, ATTACK, FC, DEF, WARN.
+-- No side, like Arathi: a base changes hands.
+-- Step 2, 5 places where they are on the map (north up): MID (the flag) on
+-- top, like Arathi's Blacksmith, then TOWER top right (NE), RUINS bottom
+-- right (SE), CAMP bottom left (SW), COVE top left (NW).
+-- FC opens the ring of 3, with what this battleground changes:
+--   DEF   escort our carrier, then where he is;
+--   TAKE  the flag is free in the middle, take it;
+--   CAP   where our carrier must bring it (never the middle).
+---------------------------------------------------------------------------
+
+ns.DI_PLACES = {
+  { key = "MID", label = "MID", poi = 45, name = "MID", neutral = true, middle = true },
+  { key = "TOWER", label = "TOWER", poi = 150, name = "ABANDONED TOWER", neutral = true },
+  { key = "RUINS", label = "RUINS", poi = 217, name = "RUINS", neutral = true },
+  { key = "CAMP", label = "CAMP", poi = 31, name = "CAMP", neutral = true },
+  { key = "COVE", label = "COVE", poi = 145, name = "SHIPWRECK COVE", neutral = true },
+}
+
+ns.DI_ACTIONS = {
+  {
+    key = "EFC", label = "EFC", icon = "efc", ping = ns.PING_EFC,
+    side = ns.NEUTRAL,
+    optional = true,
+    msg = "EFC: attack their flag carrier",
+    placeMsg = function(at) return "EFC: their flag carrier is at " .. at end,
+  },
+  {
+    key = "ATTACK", label = "ATTACK", icon = "attack",
+    side = ns.NEUTRAL,
+    placeMsg = function(at) return "ATTACK: go take " .. at end,
+    countMsg = function(count, at) return playersMessage("ATTACK", "go take", count, at) end,
+  },
+  {
+    key = "FC", label = "FC", icon = "flag", ping = ns.PING_FC,
+    side = ns.NEUTRAL,
+    optional = true,
+    msg = "FC: escort our carrier",
+    meMsg = "FC: I have the flag, escort me",
+    choices = {
+      [1] = { key = "DEF", label = "DEF", icon = "def", places = true },
+      [2] = { key = "TAKE", label = "TAKE", icon = "take", msg = "TAKE: the flag is free, take it now" },
+      [3] = { key = "CAP", label = "CAP", icon = "cap", msg = "CAP: bring the flag to one of our bases", places = true,
+        noMiddle = true, noPing = true,
+        placeMsg = function(at) return "CAP: bring the flag to " .. at end },
+    },
+    placeMsg = function(at) return "FC: escort our carrier, " .. at end,
+    mePlaceMsg = function(at) return "FC: I have the flag, escort me, " .. at end,
+  },
+  {
+    key = "DEF", label = "DEF", icon = "def",
+    side = ns.NEUTRAL,
+    placeMsg = function(at) return "DEF: defend " .. at end,
+    countMsg = function(count, at) return playersMessage("DEF", "defend", count, at) end,
+  },
+  {
+    key = "WARN", label = "WARN", icon = "inc",
+    side = ns.NEUTRAL,
+    placeMsg = function(at, side) return enemiesMessage(nil, side, at) end,
+    countMsg = function(count, at, side) return enemiesMessage(count, side, at) end,
+    zero = true,             -- 0 in the count ring: "WARN: CAMP clear"
+  },
+}
+
 -- The wheels, by battleground key (Core.lua picks one).
 ns.MAPS = {
   WSG = { key = "WSG", name = "Warsong Gulch", actions = ns.ACTIONS, places = ns.PLACES, ringPlaces = ns.RING_PLACES },
-  AB = { key = "AB", name = "Arathi Basin", actions = ns.AB_ACTIONS, places = ns.AB_PLACES, ringPlaces = ns.RING_AB_PLACES },
+  AB = { key = "AB", name = "Arathi Basin", actions = ns.AB_ACTIONS, places = ns.AB_PLACES, ringPlaces = ns.RING_BASES },
+  DI = { key = "DI", name = "Darkspear Islands", actions = ns.DI_ACTIONS, places = ns.DI_PLACES, ringPlaces = ns.RING_BASES },
 }
-ns.MAP_ORDER = { "WSG", "AB" }
+ns.MAP_ORDER = { "WSG", "AB", "DI" }
 
 -- Direct bindings (skip step 1), by position on the pentagon so the same
 -- keys work in every battleground (decision 23/11, done in v0.9).
@@ -273,7 +352,7 @@ ns.UNDO_MSG = "Ignore my last call"
 --   meMsgs[path] message when you carry their flag (experimental)
 --   views[base]  what a ring shows when it opens after base:
 --                { ring = r, center = node, nodes = { [i] = node } }
---                node = { key, label, icon, side, big }
+--                node = { key, label, icon or poi, side, big }
 --   paths[path]  { action = a, choice, place = p, side = s, count = c, flipped, noPing }
 -- mapKey: a key of ns.MAPS (Warsong Gulch when left out).
 function ns.BuildTree(mapKey)
@@ -284,7 +363,7 @@ function ns.BuildTree(mapKey)
   views[""] = actionsView
 
   local function placeNode(place, side, big)
-    return { key = place.key, label = place.label, icon = place.icon, side = sideOf(place, side), big = big }
+    return { key = place.key, label = place.label, icon = place.icon, poi = place.poi, side = sideOf(place, side), big = big }
   end
 
   -- Count ring after path p (place picked on side), messages for each count.
@@ -304,43 +383,51 @@ function ns.BuildTree(mapKey)
   end
 
   -- Places ring after path base (an action, or FC > DEF), and what follows.
-  local function addPlaces(base, action)
+  -- choice: the sector of the FC ring that opened it, when it has its own
+  -- sentence (placeMsg) or leaves the middle out (noMiddle), as DI's CAP.
+  local function addPlaces(base, action, choice)
+    local placeMsg = choice and choice.placeMsg or action.placeMsg
+    local mePlaceMsg = not (choice and choice.placeMsg) and action.mePlaceMsg or nil
+    local noPing = choice and choice.noPing
     nexts[base] = map.ringPlaces
-    local placesView = { ring = map.ringPlaces, nodes = {}, center = { key = action.key, icon = action.icon } }
+    local placesView = { ring = map.ringPlaces, nodes = {},
+      center = { key = action.key, icon = (choice and choice.msg) and choice.icon or action.icon } }
     views[base] = placesView
 
     for slot, place in ipairs(map.places) do
-      local p = base .. "-" .. slot
-      local side = action.side
-      local at = where(place, side)
-      placesView.nodes[slot] = placeNode(place, side)
-      msgs[p] = action.placeMsg(at, side)
-      if action.mePlaceMsg then meMsgs[p] = action.mePlaceMsg(at) end
-      paths[p] = { action = action.key, choice = paths[base].choice, place = place.key, side = sideOf(place, side) }
+      if not (choice and choice.noMiddle and place.middle) then
+        local p = base .. "-" .. slot
+        local side = action.side
+        local at = where(place, side)
+        placesView.nodes[slot] = placeNode(place, side)
+        msgs[p] = placeMsg(at, side)
+        if mePlaceMsg then meMsgs[p] = mePlaceMsg(at) end
+        paths[p] = { action = action.key, choice = paths[base].choice, place = place.key, side = sideOf(place, side), noPing = noPing }
 
-      if action.flip and not place.neutral then
-        -- Side ring: one big sector, the same place on the other side.
-        local flipSide = other(side)
-        local fp = p .. "-1"
-        nexts[p] = ns.RING_SIDE
-        views[p] = { ring = ns.RING_SIDE, center = placeNode(place, side),
-          nodes = { [1] = placeNode(place, flipSide, true) } }
-        views[p].nodes[1].key = "FLIP"
-        msgs[fp] = action.placeMsg(where(place, flipSide), flipSide)
-        if action.mePlaceMsg then meMsgs[fp] = action.mePlaceMsg(where(place, flipSide)) end
-        paths[fp] = { action = action.key, choice = paths[base].choice, place = place.key, side = flipSide, flipped = true }
-      elseif action.countMsg then
-        local withFlip = action.flipInCounts and not place.neutral
-        addCounts(p, ns.RING_COUNT, action, place, side, withFlip)
-        if withFlip then
+        if action.flip and not place.neutral then
+          -- Side ring: one big sector, the same place on the other side.
           local flipSide = other(side)
           local fp = p .. "-1"
-          local node = placeNode(place, flipSide)
-          node.key = "FLIP"
-          views[p].nodes[1] = node
-          msgs[fp] = action.placeMsg(where(place, flipSide), flipSide)
-          paths[fp] = { action = action.key, place = place.key, side = flipSide, flipped = true }
-          addCounts(fp, ns.RING_COUNT2, action, place, flipSide, false)
+          nexts[p] = ns.RING_SIDE
+          views[p] = { ring = ns.RING_SIDE, center = placeNode(place, side),
+            nodes = { [1] = placeNode(place, flipSide, true) } }
+          views[p].nodes[1].key = "FLIP"
+          msgs[fp] = placeMsg(where(place, flipSide), flipSide)
+          if mePlaceMsg then meMsgs[fp] = mePlaceMsg(where(place, flipSide)) end
+          paths[fp] = { action = action.key, choice = paths[base].choice, place = place.key, side = flipSide, flipped = true }
+        elseif action.countMsg then
+          local withFlip = action.flipInCounts and not place.neutral
+          addCounts(p, ns.RING_COUNT, action, place, side, withFlip)
+          if withFlip then
+            local flipSide = other(side)
+            local fp = p .. "-1"
+            local node = placeNode(place, flipSide)
+            node.key = "FLIP"
+            views[p].nodes[1] = node
+            msgs[fp] = placeMsg(where(place, flipSide), flipSide)
+            paths[fp] = { action = action.key, place = place.key, side = flipSide, flipped = true }
+            addCounts(fp, ns.RING_COUNT2, action, place, flipSide, false)
+          end
         end
       end
     end
@@ -364,10 +451,10 @@ function ns.BuildTree(mapKey)
         local cp = ap .. "-" .. slot
         choicesView.nodes[slot] = { key = choice.key, label = choice.label, icon = choice.icon }
         if choice.places then
-          msgs[cp] = action.msg
-          meMsgs[cp] = action.meMsg
-          paths[cp] = { action = action.key, choice = choice.key }
-          addPlaces(cp, action)
+          msgs[cp] = choice.msg or action.msg
+          if not choice.msg then meMsgs[cp] = action.meMsg end
+          paths[cp] = { action = action.key, choice = choice.key, noPing = choice.noPing }
+          addPlaces(cp, action, choice)
         else
           msgs[cp] = choice.msg
           paths[cp] = { action = action.key, choice = choice.key, noPing = true }
@@ -433,4 +520,16 @@ ns.MEDIA = "Interface\\AddOns\\CommandAndConquer\\Media\\"
 
 function ns.IconPath(name)
   return ns.MEDIA .. "icons\\" .. name
+end
+
+-- The game's map icons (bases, flags): one 256x512 texture, 14 icons of
+-- 16 px a row, one every 18 px after a border of 1. Nothing is copied into
+-- the add-on, the texture is read from the game.
+ns.POI_TEXTURE = "Interface\\Minimap\\POIIcons"
+
+-- Icon number -> left, right, top, bottom for SetTexCoord.
+function ns.PoiCoords(poi)
+  local x = (poi % 14) * 18 + 1
+  local y = math.floor(poi / 14) * 18 + 1
+  return x / 256, (x + 16) / 256, y / 512, (y + 16) / 512
 end

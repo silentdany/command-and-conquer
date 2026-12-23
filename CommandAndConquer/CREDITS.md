@@ -19,11 +19,6 @@ by Lorc, Delapouite and contributors, under
 | `help.tga` | medical-pack |
 | `cap.tga` | trophy-cup |
 | `mid.tga` | contract, with a dot added at the center |
-| `st.tga` (Arathi: Stables) | horse-head |
-| `gm.tga` (Arathi: Gold Mine) | gold-mine |
-| `bs.tga` (Arathi: Blacksmith) | anvil |
-| `lm.tga` (Arathi: Lumber Mill) | axe-in-log |
-| `farm.tga` (Arathi: Farm) | wheat |
 
 The place icons `fr.tga`, `roof.tga`, `ramp.tga`, `tunnel.tga` and `gy.tga`
 were drawn for this add-on (sources in `tools/icons/*.svg`). All icons are converted to white 64x64 TGA files by
@@ -31,3 +26,7 @@ were drawn for this add-on (sources in `tools/icons/*.svg`). All icons are conve
 
 Wheel sectors and center disc (`Media/sector*.tga`, `Media/center.tga`)
 are drawn by `tools/make_media.py`.
+
+The bases of Arathi Basin and Darkspear Islands (and the middle flag) are
+shown with the game's own map icons, `Interface\Minimap\POIIcons`, © Blizzard
+Entertainment. The add-on reads them from the game: no copy is shipped.

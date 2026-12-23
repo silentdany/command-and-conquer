@@ -63,6 +63,15 @@ function loadImage(src) {
 const images = new Map();
 const tintCache = new Map();
 
+// The game's map icons (Arathi bases) are not in the repository: the page
+// shows its own drawings (web/bases), by icon number.
+const POI_TEXTURE = "Interface\\Minimap\\POIIcons";
+const POI_ICONS = { 16: "gm", 21: "lm", 26: "bs", 31: "farm", 36: "st" };
+function poiIcon(f) {
+  const index = Math.round((f[13] * 512 - 1) / 18) * 14 + Math.round((f[11] * 256 - 1) / 18);
+  return `${MEDIA_PREFIX}icons\\${POI_ICONS[index]}`;
+}
+
 function mediaUrl(texturePath) {
   if (!texturePath.startsWith(MEDIA_PREFIX)) return null;
   return "media/" + texturePath.slice(MEDIA_PREFIX.length).replaceAll("\\", "/") + ".png";
@@ -152,7 +161,7 @@ function render() {
   for (const line of data.split("\n")) {
     const f = line.split("\t");
     if (f[0] === "T") {
-      const img = tinted(f[1], f[7], f[8], f[9]);
+      const img = tinted(f[1] === POI_TEXTURE ? poiIcon(f) : f[1], f[7], f[8], f[9]);
       if (!img) continue;
       const w = +f[4], h = +f[5];
       ctx.save();

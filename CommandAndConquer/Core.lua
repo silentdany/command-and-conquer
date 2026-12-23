@@ -41,8 +41,8 @@ local function playerFullName()
   return name
 end
 
--- Automatic: /bg in Warsong Gulch, a whisper to yourself anywhere else
--- (practice). A saved test toggle stayed on in a BG once (17/11/2026), so
+-- Automatic: /bg in the battlegrounds that have a wheel, a whisper to
+-- yourself anywhere else (practice). A saved test toggle stayed on in a BG once (17/11/2026), so
 -- there is no toggle any more.
 local function inBattleground()
   local _, instanceType = IsInInstance()
@@ -50,16 +50,24 @@ local function inBattleground()
 end
 
 -- Which battleground (docs/recherche-arathi.md, section 4). The wheel only
--- knows Warsong Gulch: in Arathi Basin it sent WSG calls (EFC, ramp...) to
--- /bg (Dany, 19/12/2026). instanceID first, both sets since Forever runs
--- the modern engine (Classic 489 / 529 / 30, modern 2106 / 2107), then the
--- name (English and French clients), else Warsong Gulch as before.
-local BG_NAMES = { WSG = "Warsong Gulch", AB = "Arathi Basin", AV = "Alterac Valley" }
-local BG_BY_ID = { [489] = "WSG", [2106] = "WSG", [529] = "AB", [2107] = "AB", [30] = "AV" }
+-- knew Warsong Gulch: in Arathi Basin it sent WSG calls (EFC, ramp...) to
+-- /bg (Dany, 19/12/2026). instanceID first, then the name (English and
+-- French clients). The IDs are those of Forever's own map list (Map table,
+-- build 1.60.1.71619): 489, 529, 30, 2997, 3005; 2106 and 2107 are the
+-- modern client's, kept in case Forever moves to them.
+local BG_NAMES = {
+  WSG = "Warsong Gulch", AB = "Arathi Basin", DI = "Darkspear Islands",
+  AV = "Alterac Valley", BFG = "Battle for Gilneas", OTHER = "Unknown battleground",
+}
+local BG_BY_ID = {
+  [489] = "WSG", [2106] = "WSG", [529] = "AB", [2107] = "AB", [2997] = "DI", [30] = "AV", [3005] = "BFG",
+}
 local BG_BY_NAME = {
   ["warsong gulch"] = "WSG", ["goulet des chanteguerres"] = "WSG",
-  ["arathi basin"] = "AB", ["bassin arathi"] = "AB",
-  ["alterac valley"] = "AV", ["vallée d'alterac"] = "AV", ["vallee d'alterac"] = "AV",
+  ["arathi basin"] = "AB", ["bassin d'arathi"] = "AB", ["bassin arathi"] = "AB",
+  ["darkspear islands"] = "DI", ["îles des sombrelances"] = "DI",
+  ["alterac valley"] = "AV", ["vallée d'alterac"] = "AV",
+  ["battle for gilneas"] = "BFG", ["the battle for gilneas"] = "BFG", ["bataille de gilnéas"] = "BFG",
 }
 
 -- Values the game may hide from add-ons ("secret") are left out.
@@ -74,10 +82,12 @@ end
 
 local function lookupName(name)
   if type(name) ~= "string" or name == "" then return nil end
-  return BG_BY_NAME[name:lower()]
+  -- lower() leaves accented capitals alone; the apostrophe may be curly.
+  name = name:lower():gsub("\226\128\153", "'"):gsub("\195\142", "\195\174")
+  return BG_BY_NAME[name]
 end
 
--- Returns the battleground key (WSG, AB, AV), how it was found, and what
+-- Returns the battleground key (of BG_NAMES), how it was found, and what
 -- the game said (for the report). nil outside battlegrounds.
 local function currentBattleground()
   if not inBattleground() then return nil end
@@ -94,16 +104,20 @@ local function currentBattleground()
   if key then return key, "instanceID", seen end
   key = lookupName(name) or lookupName(zone)
   if key then return key, "name", seen end
+  -- An ID this version does not know is another battleground: its wheel
+  -- would be the wrong one. No ID at all: Warsong Gulch, as before 0.9.2.
+  if type(id) == "number" and id > 0 then return "OTHER", "unknown ID", seen end
   return "WSG", "unknown, Warsong Gulch by default", seen
 end
 ns.CurrentBattleground = currentBattleground
 
--- A wheel for Warsong Gulch and one for Arathi Basin (v0.10). In those,
--- calls go to /bg; anywhere else (Alterac included) they are whispered to
+-- A wheel for Warsong Gulch, one for Arathi Basin (v0.10), one for Darkspear
+-- Islands (v0.11). In those, calls go to /bg; anywhere else (Alterac included) they are whispered to
 -- you, with the practice wheel chosen by /cnc map (Warsong Gulch first).
 local function wheelFor(bg)
   if bg and ns.MAPS[bg] then return bg, true end
-  return CnCDB.practiceMap or "WSG", false
+  local practice = CnCDB.practiceMap
+  return practice and ns.MAPS[practice] and practice or "WSG", false
 end
 
 local function callsToBG()
@@ -116,6 +130,9 @@ local function whisperPrefix()
 end
 
 local lastZone
+
+-- "wsg|ab|di", for the usage lines.
+local MAP_KEYS = table.concat(ns.MAP_ORDER, "|"):lower()
 
 -- force: the practice wheel changed (/cnc map).
 local function updatePrefix(force)
@@ -294,9 +311,10 @@ local function help()
   out("hold your wheel key, flick toward an action, then a place, release to send.")
   out("To cancel, release with the cursor in the red ring around the wheel, at any step.")
   out("EFC and FC: release right after the action = ping the carrier (only the carriers are pinged). FC: DEF (places), TAKE or CAP. Optional steps: side (one big sector) and count (WARN: 0 = clear).")
-  out("Warsong Gulch and Arathi Basin each have their wheel, picked when you enter: calls go to /bg. Anywhere else they are whispered to you (practice).")
+  out("Warsong Gulch, Arathi Basin and Darkspear Islands each have their wheel, picked when you enter: calls go to /bg. Anywhere else they are whispered to you (practice).")
   out("Arathi Basin: RETAKE, ATTACK, HELP, DEF, WARN, then the base (as on the map, north up), then an optional count.")
-  out("/cnc map wsg|ab : practice wheel outside battlegrounds")
+  out("Darkspear Islands: same actions as Warsong Gulch, then the base (as on the map, MID = the flag, on top). FC > CAP: the base to bring the flag to.")
+  out("/cnc map %s : practice wheel outside battlegrounds", MAP_KEYS)
   out("/cnc scale <0.6-2> : wheel size (default 1)")
   out("/cnc ping : turn the pings sent with calls on or off")
   out("/cnc exp [on|off|hover|undo|carrier] : experimental features")
@@ -408,7 +426,7 @@ SlashCmdList.COMMANDANDCONQUER = function(input)
   elseif cmd == "map" then
     local key = arg:upper()
     if not ns.MAPS[key] then
-      out("usage: /cnc map wsg|ab (practice wheel outside battlegrounds, now %s)", ns.MAPS[CnCDB.practiceMap or "WSG"].name)
+      out("usage: /cnc map %s (practice wheel outside battlegrounds, now %s)", MAP_KEYS, ns.MAPS[(wheelFor(nil))].name)
       return
     end
     if InCombatLockdown() then

@@ -51,9 +51,13 @@ const walk = (dir) => readdirSync(dir).flatMap((n) => {
   return statSync(p).isDirectory() ? walk(p) : [p];
 });
 const mediaSrc = join(addon, "Media");
+// Arathi bases: in game the add-on shows the game's own map icons, which are
+// not in this repository. This page keeps drawn ones (web/bases).
+const basesSrc = join(root, "web/bases");
 const pngs = [];
-for (const tga of walk(mediaSrc).filter((p) => p.endsWith(".tga"))) {
-  const rel = relative(mediaSrc, tga).split("\\").join("/").replace(/\.tga$/, ".png");
+for (const tga of [...walk(mediaSrc), ...walk(basesSrc)].filter((p) => p.endsWith(".tga"))) {
+  const rel = (tga.startsWith(basesSrc) ? join("icons", relative(basesSrc, tga)) : relative(mediaSrc, tga))
+    .split("\\").join("/").replace(/\.tga$/, ".png");
   const dest = join(out, "media", rel);
   mkdirSync(dirname(dest), { recursive: true });
   writeFileSync(dest, encodePng(decodeTga(readFileSync(tga))));
