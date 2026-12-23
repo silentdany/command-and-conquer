@@ -47,7 +47,7 @@
 -- game's own map icons for the bases. See the DI section below.
 --
 -- This file is plain data plus pure functions: the add-on reads it, the
--- offline simulation and the training web page run the very same file.
+-- offline simulation and the website run the very same file.
 
 local _, ns = ...
 

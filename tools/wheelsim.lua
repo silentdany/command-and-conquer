@@ -5,7 +5,7 @@
 --
 -- From the repo root:   lua5.1 tools/wheelsim.lua
 -- The same file also runs under Lua 5.4 in node (tools/websim-check.mjs),
--- the runtime of the training web page.
+-- the runtime of the website (silentdany/cnc-site).
 
 local ROOT = CNC_ROOT or "."
 local read = CNC_READ or function(path)
@@ -782,7 +782,7 @@ wait(1.1)
 check(call({ 1, 3 }) == "FC: escort our carrier", lastChat())
 check(lastPing() == "assist@arena2", tostring(lastPing()))
 -- You carry: UnitIsUnit is not in the restricted environment, so nothing
--- changes, unless Forever has it (hypothesis switch of the web page).
+-- changes, unless Forever has it (hypothesis switch of the website).
 Emu.units.arena2 = Emu.units.player
 wait(1.1)
 check(call({ 1, 3 }) == "FC: escort our carrier", "no UnitIsUnit in secure code")
@@ -826,12 +826,11 @@ check(W.aim == -1, "red ring: aim -1")
 Emu.mouse(ox, oy); frameStep()
 release()
 
-print("== 19. Situations of the training page all resolve")
--- Each file on its battleground's wheel; ids are unique (best times are
--- kept by id).
+print("== 19. Situations: every one still has its call in the wheel")
+-- Each file on its battleground's wheel; ids are unique.
 local ids = {}
 local function checkSituations(file, mapTree, min)
-  local text = read(ROOT .. "/web/" .. file)
+  local text = read(ROOT .. "/tools/situations/" .. file)
   local n = 0
   for line in (text .. "\n"):gmatch("([^\r\n]*)\r?\n") do
     if line:match("%S") and not line:match("^%s*#") then
@@ -847,8 +846,8 @@ local function checkSituations(file, mapTree, min)
   check(n >= min, file)
   print("  " .. n .. " situations in " .. file)
 end
-checkSituations("situations.txt", tree, 10)
-checkSituations("situations-ab.txt", ns.BuildTree("AB"), 10)
+checkSituations("wsg.txt", tree, 10)
+checkSituations("ab.txt", ns.BuildTree("AB"), 10)
 
 print("== 20. Report")
 local lines = CnCDB.report.lines

@@ -1,14 +1,14 @@
 // Runs tools/wheelsim.lua (the offline wheel test) under wasmoon, the Lua
-// 5.4 runtime of the training web page, to prove the add-on code and the
+// 5.4 runtime of the website (cnc-site), to prove the add-on code and the
 // emulation behave the same there as in Lua 5.1.
-//   node tools/websim-check.mjs      (after npm ci --prefix web)
+//   node tools/websim-check.mjs      (after npm ci --prefix tools)
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const require = createRequire(join(root, "web", "package.json"));
+const require = createRequire(import.meta.url);
 const { LuaFactory } = require("wasmoon");
 
 const lua = await new LuaFactory().createEngine();

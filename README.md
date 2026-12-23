@@ -77,20 +77,11 @@ Touches directes (Échap > Raccourcis > AddOns), par position depuis la 0.9 pour
 - Les fonctions minutées (hover, undo) reposent sur `RegisterAutoHide` ; un auto-test au chargement vérifie qu'il marche, sinon elles restent coupées. Sur Forever il ne marche pas (`/cnc timers`, 22/11/2026 : jamais déclenché en 20 s, à l'écran comme hors écran), donc hover et undo restent coupés.
 - **Rapport** : l'add-on note ce qui a marché ou bloqué (auto-test, calls envoyés, actions bloquées) dans ses SavedVariables, à la déconnexion ou au `/reload`. `tools/update-cnc.bat` le copie dans le presse-papiers. `/cnc report` en affiche le résumé.
 
-## Page d'entraînement (simulateur)
+## Site
 
-> Le site public, https://cnc.accura.dev, est maintenant dans le dépôt [cnc-site](https://github.com/silentdany/cnc-site) : landing page, bac à sable et terrain d'entraînement (Goulet, Arathi, îles Darkspear). Il télécharge l'add-on à chaque build. La page `web/` ci-dessous est l'ancienne version : elle marche toujours (Goulet et Arathi), mais ne reçoit plus de nouveautés.
+https://cnc.accura.dev, dans le dépôt [cnc-site](https://github.com/silentdany/cnc-site) : page d'accueil, bac à sable et terrain d'entraînement (Goulet, Arathi, îles Darkspear). **La roue du site, c'est la roue de l'add-on** : à chaque build, il télécharge les vrais fichiers Lua de l'add-on et l'émulation de l'API WoW des tests (`tools/sim/wowemu.lua`), et les exécute dans le navigateur avec [wasmoon](https://github.com/ceifa/wasmoon). Chaque push de l'add-on sur `main` relance ce build (`.github/workflows/site-deploy.yml`).
 
-`web/` : une page où l'on s'entraîne à faire ses calls, sans lancer WoW. **La roue de la page, c'est la roue de l'add-on** : le navigateur exécute les vrais fichiers Lua de l'add-on (Data.lua, Wheel.lua, Core.lua… dans l'ordre du `.toc`) avec [wasmoon](https://github.com/ceifa/wasmoon), sur la même émulation de l'API WoW que les tests (`tools/sim/wowemu.lua`), avec les mêmes textures (exportées en PNG).
-
-- **Entraînement** : une situation au hasard (croquis de la carte + consigne), la page compare le call envoyé au call attendu, mesure le temps, compte les erreurs, garde les meilleurs temps (navigateur). `N` = situation suivante.
-- **Bac à sable** : roue libre, faux chat /bg, pings affichés, interrupteurs (combat, cible, options expérimentales, « je porte le drapeau »). Les commandes `/cnc` se tapent dans le chat.
-- **Goulet ou Arathi** (boutons `Warsong` / `Arathi` en bas à droite, ou `?bg=ab` dans l'adresse) : la page change de BG émulé, l'add-on reconnaît le BG et prend sa roue tout seul, comme en jeu. Situations, minicarte (les 5 bases, nord en haut, couleur = qui tient la base), score (ressources sur 2000 en Arathi) et barre d'action suivent. Pas de changement en combat, comme la roue en jeu.
-- Touches : `Tab` ou `Espace` tenu, `1` à `5` pour les touches directes.
-- Situations : [web/situations.txt](web/situations.txt) (Goulet) et [web/situations-ab.txt](web/situations-ab.txt) (Arathi, 22 situations), une ligne par situation, avec le call attendu en touches de la roue (`WARN > TUN > 3`, `RETAKE > LM`). Les tests vérifient que chaque situation existe encore dans la roue de son BG.
-- Site : landing page de l'add-on (`web/landing/`) (ancienne version), page d'entraînement sous `/training-ground/`. Vercel reconstruit et publie à chaque push (`vercel.json`, build en Node seul : `tools/tga2png.mjs` convertit les textures).
-- Habillage : les deux pages ressemblent à un écran de jeu Forever (score, minicarte, cadres, chat, barre d'action), tout dessiné en CSS (`web/hud/hud.css`), sur des fonds originaux floutés par zone. Sons synthétisés (`web/sound.js`), coupables. Crédits : [web/CREDITS.md](web/CREDITS.md).
-- En local : `npm ci --prefix web && node tools/build-web.mjs && python3 -m http.server -d _site`.
+L'ancienne page (`web/`) a été retirée le 23/12/2026 ; elle reste dans l'historique git.
 
 ## Pourquoi « relâcher pour envoyer »
 
@@ -129,10 +120,11 @@ Ensuite :
 | `probe/CnCProbe/` | Add-on de test : qu'est-ce qu'un add-on a le droit d'envoyer, et où |
 | `.github/workflows/test.yml` | Tests automatiques à chaque push : syntaxe Lua, fichiers des `.toc`, icônes, simulation de la roue |
 | `tools/update-cnc.bat` | Mise à jour en un double-clic depuis GitHub (Windows), à placer dans `Interface/AddOns/` |
-| `tools/sim/wowemu.lua` | Émulation de l'API WoW (cadres, souris, raccourcis, code sécurisé, macros), partagée par les tests et la page |
-| `tools/wheelsim.lua` | Test hors jeu de la roue : `lua5.1 tools/wheelsim.lua` (et `node tools/websim-check.mjs` : le même test en Lua 5.4, moteur de la page) |
-| `web/`, `web/landing/`, `tools/build-web.mjs`, `vercel.json` | Page d'entraînement, landing page, construction et publication (Vercel) |
-| `tools/make_media.py` | Génère les textures de la roue, et les icônes dessinées de l'ancienne page web (game-icons.net, CC BY 3.0, voir `web/CREDITS.md`) |
+| `tools/sim/wowemu.lua` | Émulation de l'API WoW (cadres, souris, raccourcis, code sécurisé, macros), partagée par les tests et le site |
+| `tools/wheelsim.lua` | Test hors jeu de la roue : `lua5.1 tools/wheelsim.lua` (et `npm ci --prefix tools && node tools/websim-check.mjs` : le même test en Lua 5.4, moteur du site) |
+| `tools/situations/` | Situations de jeu et le call attendu (Goulet, Arathi) : le test vérifie que chacune existe encore dans la roue |
+| `.github/workflows/site-deploy.yml` | Relance le build du site à chaque push de l'add-on sur `main` |
+| `tools/make_media.py` | Génère les textures de la roue (secteurs, centre, anneaux) |
 | `docs/` | Carte v3 (historique ; la carte actuelle est Data.lua), recherche Arathi Basin et roue par BG (`recherche-arathi.md`), îles Darkspear et icônes du jeu (`recherche-sombrelances.md`) |
 
 ## Jalons

@@ -1,5 +1,5 @@
 # Arathi Basin training situations, one per line (same format as
-# situations.txt):
+# wsg.txt):
 #   id | scene | instruction (shown to the player) | expected call | options
 #
 # scene:    what the map sketch shows: <marker>[:count] <owner> <base>

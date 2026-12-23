@@ -95,7 +95,7 @@ Les attributs des cadres sécurisés ne changent que hors combat. Ça tombe bien
 
 ### Comment (plan technique)
 
-1. **Data.lua** : `ns.MAPS = { WSG = {...}, AB = {...} }` (actions, lieux, touches directes par carte) ; `ns.BuildTree(map)` prend la carte en paramètre. Le Goulet garde exactement ses chemins et messages : les tests et `web/situations.txt` le vérifient.
+1. **Data.lua** : `ns.MAPS = { WSG = {...}, AB = {...} }` (actions, lieux, touches directes par carte) ; `ns.BuildTree(map)` prend la carte en paramètre. Le Goulet garde exactement ses chemins et messages : les tests et `tools/situations/wsg.txt` le vérifient.
 2. **Wheel.lua** : toutes les cartes chargées une fois à `Build()`, avec un préfixe dans les attributs (`WSG:m1-2`, `AB:next-3`...). Un seul attribut `map` choisit la roue ; les snippets sécurisés lisent `self:GetAttribute(map .. ":m" .. path)`. Changer de BG = changer un attribut, au lieu d'effacer puis réécrire des centaines d'attributs (plus sûr : aucun reste de l'ancienne roue).
 3. **Anneau** : un anneau de plus, 5 cases avec centre, pour les bases d'AB (`{ n = 5, outer = 165, center = true }`). Les anneaux sont tous construits au chargement ; l'arbre de chaque carte dit lequel ouvrir.
 4. **Core.lua** : `currentMap()` appelée là où `updatePrefix()` l'est déjà ; une ligne dans le rapport (`zone`, avec l'instanceID lu, pour confirmer les IDs Forever dès la première partie).

@@ -1,0 +1,9 @@
+{
+  "name": "cnc-tools",
+  "private": true,
+  "description": "Runs the add-on's offline tests under Lua 5.4 (wasmoon), the runtime of the website.",
+  "license": "MIT",
+  "dependencies": {
+    "wasmoon": "1.16.0"
+  }
+}

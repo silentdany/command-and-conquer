@@ -1,4 +1,5 @@
-# Training situations, one per line:
+# Situations of a Warsong Gulch game and the call they need, one per line.
+# Read by tools/wheelsim.lua only; the website has its own (cnc-site, src/data).
 #   id | scene | instruction (shown to the player) | expected call | options
 #
 # scene:    what the map sketch shows: <marker>[:count] <side> <place>

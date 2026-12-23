@@ -1,7 +1,7 @@
 -- WoW API emulation to run the real add-on outside the game.
 --
 -- Used by the offline tests (tools/wheelsim.lua, Lua 5.1 = WoW's Lua) and
--- by the training web page (same file, Lua 5.4 in the browser through
+-- by the website, cnc-site (same file, Lua 5.4 in the browser through
 -- wasmoon). Nothing in here knows about the wheel: it emulates frames,
 -- anchors, textures, the mouse, key bindings, secure snippets (restricted
 -- environment, frame handles, WrapScript, RegisterAutoHide), secure macro
@@ -27,7 +27,7 @@ Emu.cursorX, Emu.cursorY = 400, 300
 Emu.addonName = "CommandAndConquer"
 -- Functions the restricted environment exposes on top of Blizzard's list.
 -- UnitIsUnit is NOT in Blizzard's list (RestrictedEnvironment.lua): the
--- web page can switch this "hypothesis" on to show what would happen.
+-- website can switch this "hypothesis" on to show what would happen.
 Emu.secureExtras = {}
 Emu.bindings = { CNC_WHEEL = { "TAB" } }
 Emu.output = {}  -- events for the caller (chat, ping, mark, print, call, blocked)

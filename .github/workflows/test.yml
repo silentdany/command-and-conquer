@@ -13,7 +13,7 @@ jobs:
       - name: Install Lua 5.1 (WoW's Lua version)
         run: sudo apt-get update && sudo apt-get install -y lua5.1
 
-      - name: Syntax check (add-on, test add-on, tools, page glue)
+      - name: Syntax check (add-on, test add-on, tools)
         run: |
           for f in CommandAndConquer/*.lua probe/CnCProbe/*.lua tools/*.lua tools/sim/*.lua; do
             luac5.1 -p "$f"
@@ -58,10 +58,7 @@ jobs:
         with:
           node-version: 22
 
-      - name: Same simulation in Lua 5.4 (wasmoon, runtime of the training page)
+      - name: Same simulation in Lua 5.4 (wasmoon, runtime of the website)
         run: |
-          npm ci --prefix web
+          npm ci --prefix tools
           node tools/websim-check.mjs
-
-      - name: Web site builds (landing and training ground)
-        run: node tools/build-web.mjs

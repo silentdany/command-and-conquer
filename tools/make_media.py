@@ -1,15 +1,10 @@
-"""Build the wheel textures (TGA) for the add-on, and their PNG copies for
-the training web page.
+"""Build the wheel textures (TGA) for the add-on.
 
 Usage, from the repo root:
-    npm pack @iconify-json/game-icons && tar xzf iconify-json-game-icons-*.tgz
-    pip install cairosvg pillow
-    python3 tools/make_media.py package/icons.json   # everything
-    python3 tools/make_media.py textures             # sectors, center, cancel ring (Pillow)
-    python3 tools/make_media.py cancel               # cancel ring only (Pillow)
-    python3 tools/make_media.py ring                 # ring around the icons only (Pillow)
-    python3 tools/make_media.py icons package/icons.json take cap # some icons only
-    python3 tools/make_media.py png OUT_DIR          # PNG copies of Media/ (Pillow)
+    pip install pillow
+    python3 tools/make_media.py textures   # everything
+    python3 tools/make_media.py cancel     # cancel ring only
+    python3 tools/make_media.py ring       # ring around the icons only
 
 Writes CommandAndConquer/Media/:
     sector3_fill.tga, sector3_border.tga   one sector of a 3-part wheel, pointing up
@@ -18,17 +13,13 @@ Writes CommandAndConquer/Media/:
     center.tga                              center disc with its border
     cancel_ring.tga                         red cancel ring around the wheel (v0.9)
     icon_ring.tga                           ring around the wheel's icons (v0.11)
-And web/icons/ (old training page only: in game, the icons are the game's own):
-    <name>.tga                              white icons, 64x64: game-icons.net, or
-                                            tools/icons/<name>.svg when present
+The icons are not here: they are the game's own (ns.ICONS in Data.lua).
 
 Sector textures span the whole wheel (the wheel center is the texture
 center) so the add-on rotates one texture per sector. Everything stays
 inside the inscribed circle, so rotation never clips.
 """
 
-import io
-import json
 import math
 import os
 import sys
@@ -36,7 +27,6 @@ import sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "CommandAndConquer", "Media")
-WEB = os.path.join(os.path.dirname(__file__), "..", "web")
 
 SIZE = 512          # final texture size
 SS = 4              # supersampling
@@ -46,27 +36,9 @@ GAP = 0.011         # gap between sectors, fraction of texture size
 BORDER = 0.0055     # border thickness, fraction of texture size
 BORDER_RGBA = (166, 138, 98, 235)
 
-# Icon name in the add-on -> game-icons.net name. Icons with an SVG in
-# tools/icons/ (drawn for the add-on, see CREDITS.md) use that file instead.
-ICONS = {
-    "def": "checked-shield",
-    "flag": "flying-flag",
-    "efc": "running-ninja",
-    "attack": "crossed-swords",
-    "inc": "hunting-horn",
-    "scout": "spyglass",
-    "cancel": "cancel",
-    "take": "grab",
-    "escort": "guards",
-    "zerg": "rally-the-troops",
-    "help": "medical-pack",
-    "cap": "trophy-cup",
-}
-LOCAL_ICONS = os.path.join(os.path.dirname(__file__), "icons")
 
-
-def save_tga(img, name, folder=OUT):
-    path = os.path.join(folder, name)
+def save_tga(img, name):
+    path = os.path.join(OUT, name)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     img.save(path, format="TGA")
     return path
@@ -198,67 +170,8 @@ def make_cancel_ring():
     save_tga(img, "cancel_ring.tga")
 
 
-def _svg_png(svg):
-    import cairosvg  # only needed for the icons
-
-    png = cairosvg.svg2png(bytestring=svg.encode(), output_width=256, output_height=256)
-    return Image.open(io.BytesIO(png)).convert("RGBA")
-
-
-def render_icon(svg):
-    """White icon on transparent, 64x64: drawn at 256 and scaled down.
-
-    CairoSVG ignores masks, so an icon's cut-outs (a <mask id="cut">: the
-    black shapes in it are carved out of the icon) are drawn on their own
-    and subtracted from the icon's alpha here."""
-    import re
-
-    cut = re.search(r'<mask id="cut">(.*?)</mask>', svg, re.S)
-    img = _svg_png(re.sub(r'<mask id="cut">.*?</mask>', "", svg, flags=re.S).replace(' mask="url(#cut)"', ""))
-    if cut:
-        head = svg[: svg.index(">", svg.index("<svg")) + 1]
-        shapes = re.sub(r'<rect width="64" height="64" fill="#fff"/>', "", cut.group(1)).replace("#000", "#fff")
-        holes = _svg_png(head + shapes + "</svg>").getchannel("A")
-        alpha = ImageChops.multiply(img.getchannel("A"), ImageChops.invert(holes))
-        img.putalpha(alpha)
-    return img.resize((64, 64), Image.LANCZOS)
-
-
-def make_icons(icons_json, only=None):
-    data = json.load(open(icons_json))["icons"]
-    for key, name in ICONS.items():
-        if only and key not in only:
-            continue
-        body = data[name]["body"].replace('fill="currentColor"', 'fill="#fff"')
-        svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" '
-               f'width="64" height="64">{body}</svg>')
-        save_tga(render_icon(svg), f"icons/{key}.tga", WEB)
-    for file in sorted(os.listdir(LOCAL_ICONS)):
-        if file.endswith(".svg") and not (only and file[:-4] not in only):
-            svg = open(os.path.join(LOCAL_ICONS, file)).read()
-            save_tga(render_icon(svg), f"icons/{file[:-4]}.tga", WEB)
-
-
-def export_png(out_dir):
-    """Same pixels as the add-on's TGA files, as PNG for the browser."""
-    count = 0
-    for folder, _, files in os.walk(OUT):
-        for name in files:
-            if not name.endswith(".tga"):
-                continue
-            rel = os.path.relpath(os.path.join(folder, name), OUT)
-            dest = os.path.join(out_dir, rel[:-4] + ".png")
-            os.makedirs(os.path.dirname(dest), exist_ok=True)
-            Image.open(os.path.join(folder, name)).convert("RGBA").save(dest, optimize=True)
-            count += 1
-    print(count, "PNG files written to", os.path.normpath(out_dir))
-
-
 def main():
     args = sys.argv[1:]
-    if args[:1] == ["png"] and len(args) == 2:
-        export_png(args[1])
-        return
     if args == ["textures"]:
         for n in (3, 5, 6):
             make_sectors(n)
@@ -267,17 +180,8 @@ def main():
         make_cancel_ring()
     elif args == ["ring"]:
         make_icon_ring()
-    elif args[:1] == ["icons"] and len(args) >= 3:
-        make_icons(args[1], set(args[2:]))
     elif args == ["cancel"]:
         make_cancel_ring()
-    elif len(args) == 1:
-        for n in (3, 5, 6):
-            make_sectors(n)
-        make_center()
-        make_icon_ring()
-        make_cancel_ring()
-        make_icons(args[0])
     else:
         sys.exit(__doc__)
     print("Media written to", os.path.normpath(OUT))
