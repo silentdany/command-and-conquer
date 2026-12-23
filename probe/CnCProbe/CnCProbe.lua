@@ -12,7 +12,7 @@ local MAX_ROWS = 3000
 local MAX_ROWS_PER_TEST = 300 -- over all sessions of one version
 local MAX_ERRORS = 30
 
-P.VERSION = "1.0.0"
+P.VERSION = "1.0.1"
 P.MAX_CLIPS = 40
 P.clipsOf = {} -- reason -> clips of this version (Recorder.lua)
 P.frame = CreateFrame("Frame")

@@ -196,7 +196,12 @@ P.EverySecond(function()
     for _, name in ipairs(OURS) do
       if text:find(name, 1, true) then
         P.Error("lua", item.message, item.stack)
-        P.Keep("lua-error", P.Describe(item.message))
+        -- One clip per different error and version (db.errors has the count).
+        local message, known = P.Describe(item.message), false
+        for _, clip in ipairs(P.db and P.db.clips or {}) do
+          known = known or clip.why == "lua-error" and clip.v == P.db.asked and clip.detail == message
+        end
+        if not known then P.Keep("lua-error", message) end
         break
       end
     end

@@ -147,6 +147,12 @@ check(rows("B03")[1] and rows("B03")[1].ok and rows("B03")[1].data.ping:find("^/
 chat = "hidden"
 call({ { 1, 4 }, { 2, 2 } })
 check(rows("B02")[3].data.seen == "hidden", "hidden chat")
+-- Two calls in 4 s, two hidden lines: one each (Warsong Gulch, 23/12/2026,
+-- the first call took both and the second was said lost).
+call({ { 1, 1 }, { 2, 6 } }, { pause = 2 })
+call({ { 1, 1 }, { 2, 6 } })
+check(#rows("B02") == 5 and rows("B02")[4].data.seen == "hidden" and rows("B02")[5].data.seen == "hidden", "two hidden calls in 4 s")
+check(#clips("call-lost") == 0, "no call lost")
 Emu.setBG(true, 529, "Arathi Basin")
 wait(6)
 check(#rows("B01") == 2 and rows("B01")[2].data.wheel == "AB", "Arathi Basin recognised")
@@ -186,6 +192,9 @@ table.insert(ScriptErrorsFrame.errorData, { message = SECRET, stack = SECRET, co
 table.insert(ScriptErrorsFrame.errorData, { message = "Interface/AddOns/CommandAndConquer/Core.lua:1: oops", stack = "[string]", count = 1 })
 wait(8)
 check(#clips("lua-error") == 1, "error of ours only")
+table.insert(ScriptErrorsFrame.errorData, { message = "Interface/AddOns/CommandAndConquer/Core.lua:1: oops", stack = "[string]", count = 1 })
+wait(8)
+check(#clips("lua-error") == 1, "the same error again: counted, no other clip")
 Emu.setBG(true, 9999, "New Battleground")
 wait(12)
 check(#clips("battleground") == 1 and not rows("B01")[3].ok, "unknown battleground")
@@ -221,6 +230,13 @@ for _, want in ipairs({ "| B01 |", "Unknown", "Core.lua:1: oops", "Arathi", "blo
 check(not text:find("%d%d:%d%d:%d%d"), "no time of play in what is committed")
 local old = Report.Markdown(Report.Parse('CnCProbeDB = { ["runs"] = {} }'))
 check(old:find("old manual one", 1, true) and not old:find("| B01 |", 1, true), "file of the old probe")
+-- A situation seen only by an older version keeps its answer, with a note.
+local two = Report.Answers({ asked = "2/1.0.1/0.12", results = {
+  { test = "B02", ok = true, v = "2/1.0.0/0.11", data = { bg = true, seen = "hidden", delay = 0.2 } },
+  { test = "B02", ok = true, v = "2/1.0.1/0.12", data = { bg = false, seen = "ours", delay = 0.2 } },
+} })
+check(two[2][3] == "YES" and two[2][4]:find("[with 2, probe 1.0.0, add-on 0.11]", 1, true), two[2][4])
+check(two[3][3] == "YES" and not two[3][4]:find("with 2", 1, true), two[3][4])
 local journal = table.concat(Report.Journal({
   "23:59:50 [zone] entered a battleground: Warsong Gulch (instanceID; x), wheel WSG",
   "23:59:55 [call] BG WSG cancel:  (2)",

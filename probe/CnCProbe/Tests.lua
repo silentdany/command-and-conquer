@@ -60,13 +60,14 @@ function P.CallSent(send, msg)
 end
 
 -- Other players talk too: a line we can read counts only when it is ours. A
--- hidden line may be somebody else's, the report says so.
+-- hidden line may be somebody else's, the report says so. It counts for the
+-- oldest call without an answer: two calls in 4 s get one line each.
 local function onChat(toBG)
   return function(text)
     local readable = P.CanUse(text)
     for _, call in ipairs(waiting) do
-      if call.bg == toBG and call.seen ~= "ours" and (not readable or text == call.msg) then
-        if readable or not call.seen then call.delay = math.floor((GetTime() - call.at) * 100 + 0.5) / 100 end
+      if call.bg == toBG and call.seen ~= "ours" and (readable and text == call.msg or not readable and not call.seen) then
+        call.delay = math.floor((GetTime() - call.at) * 100 + 0.5) / 100
         call.seen = readable and "ours" or "hidden"
         return
       end
@@ -100,7 +101,7 @@ local function lookAtCarriers(why)
     local unit = "arena" .. i
     if P.First(UnitExists, unit) == true then
       P.LogNew("B04", unit, true, {
-        wheel = P.cnc and P.cnc.Wheel.map, friend = P.Read(UnitIsFriend, "player", unit), me = P.Read(UnitIsUnit, unit, "player"),
+        unit = unit, wheel = P.cnc and P.cnc.Wheel.map, friend = P.Read(UnitIsFriend, "player", unit), me = P.Read(UnitIsUnit, unit, "player"),
         name = P.Seen(UnitName, unit), class = P.Seen(UnitClass, unit), health = P.Seen(UnitHealth, unit), why = why,
       })
     end

@@ -120,7 +120,7 @@ local QUESTIONS = {
   { "B03", "Pings accepted, carrier shown", rate("no error", function(d, row) if not d.arena1 and not d.arena2 then return nil end return row.ok end) },
   { "B03", "Pings accepted, no carrier shown", rate("no error", function(d, row) if d.arena1 or d.arena2 then return nil end return row.ok end) },
   { "B04", "Carriers are units", list(function(d)
-    return ("friend %s, me %s, name %s, class %s, health %s"):format(first(d.friend), first(d.me), tostring(d.name), tostring(d.class), tostring(d.health)) end) },
+    return (d.unit and d.unit .. ": " or "") .. ("friend %s, me %s, name %s, class %s, health %s"):format(first(d.friend), first(d.me), tostring(d.name), tostring(d.class), tostring(d.health)) end) },
   { "B05", "State of the bases readable", list(function(d)
     return d.poi and ("%s (%s) at %s: %s"):format(tostring(d.name), tostring(d.poi), tostring(d.at), tostring(d.texture)) or "list of bases: " .. tostring(d.ids) end) },
   { "B06", "Position of the flag readable", list(function(d) return ("map %s, flag %s: %s"):format(tostring(d.map), tostring(d.flag), tostring(d.position)) end) },
@@ -139,17 +139,25 @@ local QUESTIONS = {
       tostring(d.experimental)) end) },
 }
 
--- Rows of the latest version only: an older one may have had a bug since fixed.
+-- Rows of the latest version that saw the situation: an older one may have had
+-- a bug since fixed. The detail names it when it is not the current one.
 function Report.Answers(db)
-  local rows, out = {}, {}
+  local versions, rows, out = {}, {}, {} -- rows[version][test], in the order of the file
   for _, row in ipairs(db.results or {}) do
-    if row.v == db.asked then
-      rows[row.test] = rows[row.test] or {}
-      table.insert(rows[row.test], row)
-    end
+    if not rows[row.v] then rows[row.v] = {}; versions[#versions + 1] = row.v end
+    rows[row.v][row.test] = rows[row.v][row.test] or {}
+    table.insert(rows[row.v][row.test], row)
   end
   for _, q in ipairs(QUESTIONS) do
-    local answer, detail = q[3](rows[q[1]] or {})
+    local answer, detail = "NOT SEEN", ""
+    for i = #versions, 1, -1 do
+      answer, detail = q[3](rows[versions[i]][q[1]] or {})
+      if answer ~= "NOT SEEN" then
+        -- client/probe/add-on
+        if versions[i] ~= db.asked then detail = detail .. " [with " .. versions[i]:gsub("/", ", probe ", 1):gsub("/", ", add-on ", 1) .. "]" end
+        break
+      end
+    end
     out[#out + 1] = { q[1], q[2], answer, (detail:gsub("|", "/")) }
   end
   return out

@@ -2,7 +2,7 @@
 ## Title: Command & Conquer - Probe
 ## Notes: Silent recorder for Command & Conquer: nothing to click, nothing on screen, nothing sent.
 ## Author: silentdany
-## Version: 1.0.0
+## Version: 1.0.1
 ## Dependencies: CommandAndConquer
 ## SavedVariables: CnCProbeDB
 
