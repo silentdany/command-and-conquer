@@ -15,7 +15,7 @@ Tout l'add-on est en anglais pour le moment.
 
 ### Roue Arathi Basin (0.10)
 
-Pas de drapeau à porter : ni EFC, ni FC, ni côté (une base change de main pendant la partie, son icône reste grise). Mêmes réflexes qu'au Goulet : ATTACK en haut à droite, DEF en bas à gauche, WARN en haut à gauche (avec son 0 = « clear »), donc les touches directes 2, 4 et 5 font la même chose sur les deux cartes.
+Pas de drapeau à porter : ni EFC, ni FC, ni côté (une base change de main pendant la partie, son anneau reste bronze). Mêmes réflexes qu'au Goulet : ATTACK en haut à droite, DEF en bas à gauche, WARN en haut à gauche (avec son 0 = « clear »), donc les touches directes 2, 4 et 5 font la même chose sur les deux cartes.
 
 1. Étape 1 : **RETAKE** en haut (ils sont en train de la prendre), **ATTACK** haut droite, **HELP** bas droite (on se bat à une base, venez), **DEF** bas gauche, **WARN** haut gauche.
 2. Étape 2, les 5 bases placées comme sur la carte, nord en haut pour les deux factions (comme la minicarte) : **BS** en haut (le centre est la zone morte), **GM** haut droite (NE), **FARM** bas droite (SE), **LM** bas gauche (SO), **ST** haut gauche (NO).
@@ -29,13 +29,13 @@ Pas de drapeau à porter : ni EFC, ni FC, ni côté (une base change de main pen
 | DEF | `DEF: defend STABLES` | `DEF: 2 defend STABLES` |
 | WARN | `WARN: enemies coming at BLACKSMITH` | `WARN: 3 enemies coming at BLACKSMITH`, **0** : `WARN: BLACKSMITH clear` |
 
-Depuis la 0.11, les bases ont les **icônes du jeu**, celles de la carte et de la minicarte, dans leur version neutre (grise). L'add-on les lit dans le jeu (`Interface\Minimap\POIIcons`), il n'en embarque aucune copie.
+Depuis la 0.11, toute la roue a les **icônes du jeu** (sorts et hauts faits), rondes et en couleur. Un anneau dit le côté : bleu = à nous, rouge = à eux, bronze = pas de côté. L'add-on les lit dans le jeu par leur numéro de fichier (`ns.ICONS` dans `Data.lua`), il n'en embarque aucune copie.
 
 Détails et sources : [docs/recherche-arathi.md](docs/recherche-arathi.md).
 
 ### Roue des îles Darkspear (0.11)
 
-Quatre bases à tenir et un drapeau neutre au centre, à rapporter dans une de nos bases. L'étape 1 est **la même qu'au Goulet** (EFC, ATTACK, FC, DEF, WARN) ; l'étape 2 place les lieux comme sur la carte, nord en haut : **MID** (le drapeau) en haut, **TOWER** haut droite (NE), **RUINS** bas droite (SE), **CAMP** bas gauche (SO), **COVE** haut gauche (NO). Icônes du jeu, pas de côté.
+Quatre bases à tenir et un drapeau neutre au centre, à rapporter dans une de nos bases. L'étape 1 est **la même qu'au Goulet** (EFC, ATTACK, FC, DEF, WARN) ; l'étape 2 place les lieux comme sur la carte, nord en haut : **MID** (le drapeau) en haut, **TOWER** haut droite (NE), **RUINS** bas droite (SE), **CAMP** bas gauche (SO), **COVE** haut gauche (NO). Pas de côté.
 
 | Action | Sans lieu | Avec un lieu | Avec un nombre |
 |---|---|---|---|
@@ -132,7 +132,7 @@ Ensuite :
 | `tools/sim/wowemu.lua` | Émulation de l'API WoW (cadres, souris, raccourcis, code sécurisé, macros), partagée par les tests et la page |
 | `tools/wheelsim.lua` | Test hors jeu de la roue : `lua5.1 tools/wheelsim.lua` (et `node tools/websim-check.mjs` : le même test en Lua 5.4, moteur de la page) |
 | `web/`, `web/landing/`, `tools/build-web.mjs`, `vercel.json` | Page d'entraînement, landing page, construction et publication (Vercel) |
-| `tools/make_media.py` | Génère les textures de la roue et les icônes (game-icons.net, CC BY 3.0, voir `CommandAndConquer/CREDITS.md`) |
+| `tools/make_media.py` | Génère les textures de la roue, et les icônes dessinées de l'ancienne page web (game-icons.net, CC BY 3.0, voir `web/CREDITS.md`) |
 | `docs/` | Carte v3 (historique ; la carte actuelle est Data.lua), recherche Arathi Basin et roue par BG (`recherche-arathi.md`), îles Darkspear et icônes du jeu (`recherche-sombrelances.md`) |
 
 ## Jalons
@@ -145,4 +145,4 @@ Ensuite :
 | 4. Refonte v0.8 (porteurs, pentagone, couleurs de côté) et page d'entraînement | Fait (20 au 22/11), testée en jeu |
 | 5. v0.9 : anneau rouge d'annulation, WARN, salle du drapeau pour EFC, touches par position | Fait, testé en jeu (07/12) |
 | 6. v0.10 : une roue par BG, Arathi Basin | Codé le 20/12 |
-| 7. v0.11 : icônes du jeu pour les bases, îles Darkspear | Codé le 23/12, à tester en jeu |
+| 7. v0.11 : icônes du jeu sur toute la roue, îles Darkspear | Codé le 23/12, à tester en jeu |

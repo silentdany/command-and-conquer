@@ -45,7 +45,7 @@ Choix faits, à confirmer par Dany après quelques parties :
 
 ## 3. Icônes du jeu
 
-`Interface\Minimap\POIIcons` : 14 icônes par ligne, 16 px, une tous les 18 px. L'add-on lit la texture du jeu (`SetTexCoord`), il n'en embarque aucune copie.
+`Interface\Minimap\POIIcons` : 14 icônes par ligne, 16 px, une tous les 18 px. Le site les montre sur la carte de l'entraînement. La roue les a eues un temps ; depuis, elle a les icônes de sorts et de hauts faits du jeu (`ns.ICONS` dans `Data.lua`, choix de Dany du 23/12/2026), plus nettes et du même style que les actions.
 
 | Base | Neutre | Alliance | Horde | Alliance en train de prendre | Horde en train de prendre |
 |---|---|---|---|---|---|
@@ -60,7 +60,7 @@ Choix faits, à confirmer par Dany après quelques parties :
 | Ruins (DI) | 217 | 215 | 216 | 218 | 219 |
 | Drapeau (DI) | 45 | 43 | 44 | — | — |
 
-La roue montre la version neutre. Idée pour plus tard : montrer l'état en direct (`C_AreaPoiInfo.GetAreaPOIInfo` donne ce numéro), si Forever laisse les add-ons le lire en BG (**à tester avec la sonde**).
+La roue ne montre pas qui tient la base. Idée pour plus tard : colorer l'anneau de l'icône en direct (`C_AreaPoiInfo.GetAreaPOIInfo` donne ce numéro), si Forever laisse les add-ons le lire en BG (**à tester avec la sonde**).
 
 ## 4. Autres BG du client
 

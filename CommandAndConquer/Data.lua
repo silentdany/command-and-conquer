@@ -202,26 +202,19 @@ ns.ACTIONS = {
 -- factions, like the minimap): BS top (the center is the dead zone),
 -- GM top right (NE), FARM bottom right (SE), LM bottom left (SW),
 -- ST top left (NW). Then the count ring, as in Warsong Gulch.
---
--- Icons (v0.11, asked by Dany on 23/12/2026): the ones the game itself puts
--- on its map and minimap. poi = icon number in the game's own texture
--- (Interface\\Minimap\\POIIcons, see ns.PoiCoords), here the gray one of each
--- base: the game's blue and red versions mean "held by", which the wheel
--- does not know. Numbers read in the Forever client data (AreaPOI, build
--- 1.60.1.71619, wago.tools).
 ---------------------------------------------------------------------------
 
 ns.AB_PLACES = {
-  { key = "BS", label = "BS", poi = 26, name = "BLACKSMITH", neutral = true },
-  { key = "GM", label = "GM", poi = 16, name = "GOLD MINE", neutral = true },
-  { key = "FARM", label = "FARM", poi = 31, name = "FARM", neutral = true },
-  { key = "LM", label = "LM", poi = 21, name = "LUMBER MILL", neutral = true },
-  { key = "ST", label = "ST", poi = 36, name = "STABLES", neutral = true },
+  { key = "BS", label = "BS", icon = "bs", name = "BLACKSMITH", neutral = true },
+  { key = "GM", label = "GM", icon = "gm", name = "GOLD MINE", neutral = true },
+  { key = "FARM", label = "FARM", icon = "farm", name = "FARM", neutral = true },
+  { key = "LM", label = "LM", icon = "lm", name = "LUMBER MILL", neutral = true },
+  { key = "ST", label = "ST", icon = "st", name = "STABLES", neutral = true },
 }
 
 ns.AB_ACTIONS = {
   {
-    key = "RETAKE", label = "RETAKE", icon = "take",
+    key = "RETAKE", label = "RETAKE", icon = "retake",
     side = ns.NEUTRAL,
     placeMsg = function(at) return "RETAKE: they are capping " .. at .. ", retake it now" end,
     countMsg = function(count, at) return playersMessage("RETAKE", "retake", count, at) .. " now" end,
@@ -273,11 +266,11 @@ ns.AB_ACTIONS = {
 ---------------------------------------------------------------------------
 
 ns.DI_PLACES = {
-  { key = "MID", label = "MID", poi = 45, name = "MID", neutral = true, middle = true },
-  { key = "TOWER", label = "TOWER", poi = 150, name = "ABANDONED TOWER", neutral = true },
-  { key = "RUINS", label = "RUINS", poi = 217, name = "RUINS", neutral = true },
-  { key = "CAMP", label = "CAMP", poi = 31, name = "CAMP", neutral = true },
-  { key = "COVE", label = "COVE", poi = 145, name = "SHIPWRECK COVE", neutral = true },
+  { key = "MID", label = "MID", icon = "mid", name = "MID", neutral = true, middle = true },
+  { key = "TOWER", label = "TOWER", icon = "tower", name = "ABANDONED TOWER", neutral = true },
+  { key = "RUINS", label = "RUINS", icon = "ruins", name = "RUINS", neutral = true },
+  { key = "CAMP", label = "CAMP", icon = "camp", name = "CAMP", neutral = true },
+  { key = "COVE", label = "COVE", icon = "cove", name = "SHIPWRECK COVE", neutral = true },
 }
 
 ns.DI_ACTIONS = {
@@ -352,7 +345,7 @@ ns.UNDO_MSG = "Ignore my last call"
 --   meMsgs[path] message when you carry their flag (experimental)
 --   views[base]  what a ring shows when it opens after base:
 --                { ring = r, center = node, nodes = { [i] = node } }
---                node = { key, label, icon or poi, side, big }
+--                node = { key, label, icon, side, big }
 --   paths[path]  { action = a, choice, place = p, side = s, count = c, flipped, noPing }
 -- mapKey: a key of ns.MAPS (Warsong Gulch when left out).
 function ns.BuildTree(mapKey)
@@ -363,7 +356,7 @@ function ns.BuildTree(mapKey)
   views[""] = actionsView
 
   local function placeNode(place, side, big)
-    return { key = place.key, label = place.label, icon = place.icon, poi = place.poi, side = sideOf(place, side), big = big }
+    return { key = place.key, label = place.label, icon = place.icon, side = sideOf(place, side), big = big }
   end
 
   -- Count ring after path p (place picked on side), messages for each count.
@@ -518,18 +511,38 @@ end
 
 ns.MEDIA = "Interface\\AddOns\\CommandAndConquer\\Media\\"
 
-function ns.IconPath(name)
-  return ns.MEDIA .. "icons\\" .. name
-end
-
--- The game's map icons (bases, flags): one 256x512 texture, 14 icons of
--- 16 px a row, one every 18 px after a border of 1. Nothing is copied into
--- the add-on, the texture is read from the game.
-ns.POI_TEXTURE = "Interface\\Minimap\\POIIcons"
-
--- Icon number -> left, right, top, bottom for SetTexCoord.
-function ns.PoiCoords(poi)
-  local x = (poi % 14) * 18 + 1
-  local y = math.floor(poi / 14) * 18 + 1
-  return x / 256, (x + 16) / 256, y / 512, (y + 16) / 512
-end
+-- The wheel's icons (v0.11, asked by Dany on 23/12/2026): the game's own
+-- spell and achievement icons, read from the game by file number. Nothing is
+-- copied into the add-on. Numbers and names from the Forever client
+-- (ManifestInterfaceData, build 1.60.1.71619, wago.tools), Interface\\Icons.
+-- The website reads this table too: keep one "name = number" per line.
+ns.ICONS = {
+  -- actions
+  efc = 236358,     -- Achievement_BG_kill_flag_carrier
+  attack = 132147,  -- Ability_DualWield
+  flag = 236350,    -- Achievement_BG_captureflag_WSG
+  def = 236346,     -- Achievement_BG_AB_defendflags
+  inc = 237377,     -- INV_Misc_Horn_04
+  retake = 236372,  -- Achievement_BG_returnXflags_def_WSG
+  zerg = 134149,    -- INV_Misc_GroupNeedMore
+  take = 236397,    -- Achievement_BG_winWSG_3-0
+  cap = 236362,     -- Achievement_BG_KillFlagCarriers_grabFlag_CapIt
+  -- Warsong Gulch
+  fr = 236373,      -- Achievement_BG_takeXflags_AB
+  roof = 1008132,   -- 6OR_Garrison_Roof
+  ramp = 236761,    -- Achievement_Zone_ElwynnForest
+  mid = 236396,     -- Achievement_BG_winWSG
+  gy = 236399,      -- Achievement_BG_Xkills_AVgraveyard
+  tunnel = 5260435, -- PVP_Burrow
+  -- Arathi Basin
+  bs = 136241,      -- Trade_BlackSmithing
+  gm = 236389,      -- Achievement_BG_winAV_bothmines
+  farm = 975737,    -- Garrison_Building_Barn
+  lm = 975739,      -- Garrison_Building_Lumbermill
+  st = 975744,      -- Garrison_Building_Stables
+  -- Darkspear Islands
+  tower = 236394,   -- Achievement_BG_winSOA
+  ruins = 236714,   -- Achievement_Zone_Azshara_01
+  camp = 135805,    -- Spell_Fire_Fire
+  cove = 1686581,   -- INV_Misc_Anchor
+}

@@ -51,12 +51,14 @@ const walk = (dir) => readdirSync(dir).flatMap((n) => {
   return statSync(p).isDirectory() ? walk(p) : [p];
 });
 const mediaSrc = join(addon, "Media");
-// Arathi bases: in game the add-on shows the game's own map icons, which are
-// not in this repository. This page keeps drawn ones (web/bases).
-const basesSrc = join(root, "web/bases");
+// In game the wheel shows the game's own icons, which are not in this
+// repository. This page keeps drawn ones (web/icons), by the same names.
+const iconsSrc = join(root, "web/icons");
+const table = readFileSync(join(addon, "Data.lua"), "utf8").match(/^ns\.ICONS = \{([\s\S]*?)^\}/m)[1];
+const icons = Object.fromEntries([...table.matchAll(/^\s*(\w+) = (\d+)/gm)].map(([, name, id]) => [id, name]));
 const pngs = [];
-for (const tga of [...walk(mediaSrc), ...walk(basesSrc)].filter((p) => p.endsWith(".tga"))) {
-  const rel = (tga.startsWith(basesSrc) ? join("icons", relative(basesSrc, tga)) : relative(mediaSrc, tga))
+for (const tga of [...walk(mediaSrc), ...walk(iconsSrc)].filter((p) => p.endsWith(".tga"))) {
+  const rel = (tga.startsWith(iconsSrc) ? join("icons", relative(iconsSrc, tga)) : relative(mediaSrc, tga))
     .split("\\").join("/").replace(/\.tga$/, ".png");
   const dest = join(out, "media", rel);
   mkdirSync(dirname(dest), { recursive: true });
@@ -69,6 +71,6 @@ let commit = (process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || "")
 if (!commit) {
   try { commit = execSync("git rev-parse --short HEAD", { cwd: root }).toString().trim(); } catch { commit = "local"; }
 }
-const build = { version, commit, date: new Date().toISOString().slice(0, 10), lua, media: pngs };
+const build = { version, commit, date: new Date().toISOString().slice(0, 10), lua, media: pngs, icons };
 writeFileSync(join(out, "build.json"), JSON.stringify(build, null, 2));
 console.log(`site built in ${relative(root, site) || "."}: add-on v${version}, ${lua.length} Lua files, ${pngs.length} images`);

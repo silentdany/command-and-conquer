@@ -7,6 +7,7 @@ Usage, from the repo root:
     python3 tools/make_media.py package/icons.json   # everything
     python3 tools/make_media.py textures             # sectors, center, cancel ring (Pillow)
     python3 tools/make_media.py cancel               # cancel ring only (Pillow)
+    python3 tools/make_media.py ring                 # ring around the icons only (Pillow)
     python3 tools/make_media.py icons package/icons.json take cap # some icons only
     python3 tools/make_media.py png OUT_DIR          # PNG copies of Media/ (Pillow)
 
@@ -16,7 +17,9 @@ Writes CommandAndConquer/Media/:
     sector6_fill.tga, sector6_border.tga   one sector of a 6-part wheel, pointing up
     center.tga                              center disc with its border
     cancel_ring.tga                         red cancel ring around the wheel (v0.9)
-    icons/<name>.tga                        white icons, 64x64: game-icons.net, or
+    icon_ring.tga                           ring around the wheel's icons (v0.11)
+And web/icons/ (old training page only: in game, the icons are the game's own):
+    <name>.tga                              white icons, 64x64: game-icons.net, or
                                             tools/icons/<name>.svg when present
 
 Sector textures span the whole wheel (the wheel center is the texture
@@ -33,6 +36,7 @@ import sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 OUT = os.path.join(os.path.dirname(__file__), "..", "CommandAndConquer", "Media")
+WEB = os.path.join(os.path.dirname(__file__), "..", "web")
 
 SIZE = 512          # final texture size
 SS = 4              # supersampling
@@ -61,8 +65,8 @@ ICONS = {
 LOCAL_ICONS = os.path.join(os.path.dirname(__file__), "icons")
 
 
-def save_tga(img, name):
-    path = os.path.join(OUT, name)
+def save_tga(img, name, folder=OUT):
+    path = os.path.join(folder, name)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     img.save(path, format="TGA")
     return path
@@ -131,6 +135,29 @@ def make_center():
     rim.putalpha(edge.point(lambda v: v * BORDER_RGBA[3] // 255))
     img = Image.alpha_composite(img, rim)
     save_tga(img, "center.tga")
+
+
+# Ring around an icon (v0.11). The add-on shows it ICON_RING_RATIO (1.22)
+# times as large as the icon, whose edge falls under the ring. White, tinted
+# by the add-on, with a dark line on both sides (black stays black).
+def make_icon_ring():
+    size = 128
+    big = size * SS
+    c = big / 2
+    icon = big / 1.22 / 2   # radius of the icon under it
+    def band(r0, r1):
+        m = Image.new("L", (big, big), 0)
+        d = ImageDraw.Draw(m)
+        d.ellipse([c - r1, c - r1, c + r1, c + r1], fill=255)
+        d.ellipse([c - r0, c - r0, c + r0, c + r0], fill=0)
+        return m
+    dark = band(icon * 0.93, icon * 1.16).resize((size, size), Image.LANCZOS)
+    light = band(icon * 0.97, icon * 1.115).resize((size, size), Image.LANCZOS)
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    img.putalpha(dark.point(lambda v: v * 215 // 255))
+    rim = Image.new("RGBA", (size, size), (255, 255, 255, 0))
+    rim.putalpha(light)
+    save_tga(Image.alpha_composite(img, rim), "icon_ring.tga")
 
 
 # Cancel ring (v0.9): inner radius CANCEL_INNER of the texture size (the
@@ -205,11 +232,11 @@ def make_icons(icons_json, only=None):
         body = data[name]["body"].replace('fill="currentColor"', 'fill="#fff"')
         svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" '
                f'width="64" height="64">{body}</svg>')
-        save_tga(render_icon(svg), f"icons/{key}.tga")
+        save_tga(render_icon(svg), f"icons/{key}.tga", WEB)
     for file in sorted(os.listdir(LOCAL_ICONS)):
         if file.endswith(".svg") and not (only and file[:-4] not in only):
             svg = open(os.path.join(LOCAL_ICONS, file)).read()
-            save_tga(render_icon(svg), f"icons/{file[:-4]}.tga")
+            save_tga(render_icon(svg), f"icons/{file[:-4]}.tga", WEB)
 
 
 def export_png(out_dir):
@@ -236,7 +263,10 @@ def main():
         for n in (3, 5, 6):
             make_sectors(n)
         make_center()
+        make_icon_ring()
         make_cancel_ring()
+    elif args == ["ring"]:
+        make_icon_ring()
     elif args[:1] == ["icons"] and len(args) >= 3:
         make_icons(args[1], set(args[2:]))
     elif args == ["cancel"]:
@@ -245,6 +275,7 @@ def main():
         for n in (3, 5, 6):
             make_sectors(n)
         make_center()
+        make_icon_ring()
         make_cancel_ring()
         make_icons(args[0])
     else:

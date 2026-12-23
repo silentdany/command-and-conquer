@@ -63,16 +63,12 @@ function loadImage(src) {
 const images = new Map();
 const tintCache = new Map();
 
-// The game's map icons (Arathi bases) are not in the repository: the page
-// shows its own drawings (web/bases), by icon number.
-const POI_TEXTURE = "Interface\\Minimap\\POIIcons";
-const POI_ICONS = { 16: "gm", 21: "lm", 26: "bs", 31: "farm", 36: "st" };
-function poiIcon(f) {
-  const index = Math.round((f[13] * 512 - 1) / 18) * 14 + Math.round((f[11] * 256 - 1) / 18);
-  return `${MEDIA_PREFIX}icons\\${POI_ICONS[index]}`;
-}
+// The game's icons (file numbers, ns.ICONS in Data.lua) are not in the
+// repository: the page shows its own drawings (web/icons), by name.
+let iconNames = {};
 
 function mediaUrl(texturePath) {
+  if (iconNames[texturePath]) return iconUrl(iconNames[texturePath]);
   if (!texturePath.startsWith(MEDIA_PREFIX)) return null;
   return "media/" + texturePath.slice(MEDIA_PREFIX.length).replaceAll("\\", "/") + ".png";
 }
@@ -104,6 +100,7 @@ async function boot() {
   const build = await (await fetch("build.json")).json();
   $("build").textContent = `Add-on v${build.version} · build ${build.commit} · ${build.date}`;
 
+  iconNames = build.icons;
   const sources = new Map();
   await Promise.all(build.lua.map(async (p) => sources.set(p, await fetchText(p))));
   (await Promise.all(build.media.map(loadImage))).forEach(([src, img]) => img && images.set(src, img));
@@ -161,9 +158,11 @@ function render() {
   for (const line of data.split("\n")) {
     const f = line.split("\t");
     if (f[0] === "T") {
-      const img = tinted(f[1] === POI_TEXTURE ? poiIcon(f) : f[1], f[7], f[8], f[9]);
+      const img = tinted(f[1], f[7], f[8], f[9]);
       if (!img) continue;
-      const w = +f[4], h = +f[5];
+      // drawn icons are not square pictures: a little smaller, to fit the ring
+      const k = iconNames[f[1]] ? 0.72 : 1;
+      const w = f[4] * k, h = f[5] * k;
       ctx.save();
       ctx.globalAlpha = +f[10];
       ctx.translate(+f[2], UI_HEIGHT - f[3]);

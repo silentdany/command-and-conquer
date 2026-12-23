@@ -40,9 +40,10 @@ jobs:
 
       - name: Every icon and wheel texture used exists
         run: |
-          for icon in $(grep -o 'icon = "[a-z]*"' CommandAndConquer/Data.lua | sed 's/icon = "//;s/"//' | sort -u) cancel; do
-            test -f "CommandAndConquer/Media/icons/$icon.tga" || { echo "missing icon $icon"; exit 1; }
+          for icon in $(grep -o 'icon = "[a-z]*"' CommandAndConquer/Data.lua | sed 's/icon = "//;s/"//' | sort -u); do
+            grep -qE "^  $icon = [0-9]+," CommandAndConquer/Data.lua || { echo "no game icon for $icon"; exit 1; }
           done
+          test -f CommandAndConquer/Media/icon_ring.tga || { echo "missing icon_ring"; exit 1; }
           test -f CommandAndConquer/Media/cancel_ring.tga || { echo "missing cancel_ring"; exit 1; }
           for n in $(grep -o '{ n = [0-9]*' CommandAndConquer/Wheel.lua | grep -o '[0-9]*' | sort -u); do
             for part in fill border; do

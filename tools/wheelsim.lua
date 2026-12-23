@@ -132,8 +132,8 @@ print("== 3. Place layout (pyramid), the same for every action")
 open(); moveTo(R1.nodes[4])
 local want = { "FR", "ROOF", "RAMP", "MID", "GY", "TUN" }
 for i = 1, 6 do check(R2.nodes[i].label.text == want[i], "slot " .. i .. " " .. tostring(R2.nodes[i].label.text)) end
-check(R2.nodes[1].icon.color[3] > 0.9 and R2.nodes[1].icon.color[1] < 0.5, "DEF places are blue")
-check(R2.nodes[4].icon.color[1] == 1, "mid is white")
+check(R2.nodes[1].ring.color[3] > 0.9 and R2.nodes[1].ring.color[1] < 0.5, "DEF places are blue")
+check(R2.nodes[4].ring.color == W.COLOR_RING_IDLE or R2.nodes[4].ring.color[2] == W.COLOR_RING_IDLE[2], "mid has no side")
 release()
 
 print("== 4. DEF and ATTACK counts")
@@ -166,14 +166,14 @@ wait(1.1)
 check(call({ 1, 1 }, { 2, 3 }) == "EFC: their flag carrier is at OUR RAMP", lastChat())
 wait(1.1)
 check(call({ 1, 1 }, { 2, 3 }, { 3, 1 }) == "EFC: their flag carrier is at ERAMP", lastChat())
-check(R3.nodes[1].icon.color[1] > 0.8 and R3.nodes[1].icon.color[3] < 0.3, "flip sector is red")
+check(R3.nodes[1].ring.color[1] > 0.8 and R3.nodes[1].ring.color[3] < 0.3, "flip sector is red")
 wait(1.1)
 check(call({ 1, 1 }, { 2, 4 }) == "EFC: their flag carrier is at MID", lastChat())
 check(not R3:IsShown(), "mid has no side")
 -- v0.9: the flag room, on both sides.
 wait(1.1)
 check(call({ 1, 1 }, { 2, 1 }) == "EFC: their flag carrier is at OUR FLAG ROOM", lastChat())
-check(R2.nodes[1].label.text == "FR" and R2.nodes[1].icon.color[3] > 0.9, "EFC flag room, blue")
+check(R2.nodes[1].label.text == "FR" and R2.nodes[1].ring.color[3] > 0.9, "EFC flag room, blue")
 wait(1.1)
 check(call({ 1, 1 }, { 2, 1 }, { 3, 1 }) == "EFC: their flag carrier is at EFR", lastChat())
 -- The side ring has no CANCEL sector any more: only the big sector.
@@ -230,7 +230,7 @@ check(call({ 1, 3 }, { 6, 1 }, { 2, 6 }, { 3, 1 }) == "FC: escort our carrier, O
 -- The flag room is back in FC (CAP left the places ring).
 wait(1.1)
 check(call({ 1, 3 }, { 6, 1 }, { 2, 1 }) == "FC: escort our carrier, EFR", lastChat())
-check(R2.nodes[1].label.text == "FR" and R2.nodes[1].icon.color[1] > 0.8, "FC flag room, red first")
+check(R2.nodes[1].label.text == "FR" and R2.nodes[1].ring.color[1] > 0.8, "FC flag room, red first")
 wait(1.1)
 check(call({ 1, 3 }, { 6, 1 }, { 2, 1 }, { 3, 1 }) == "FC: escort our carrier, OUR FLAG ROOM", lastChat())
 wait(1.1)
@@ -538,7 +538,7 @@ check(not ns.PathFromKeys(diTree, "EFC > CAMP > 2"), "no count on a carrier")
 wait(1.1)
 open(); moveTo(R1.nodes[3]); moveTo(R6.nodes[3])
 check(not R7.fills[1]:IsShown() and R7.fills[2]:IsShown(), "no sector on top of CAP's bases")
-check(R7.center.icon:GetTexture() == ns.IconPath("cap"), "CAP in the center of its bases")
+check(R7.center.icon:GetTexture() == ns.ICONS.cap, "CAP in the center of its bases")
 Emu.mouse(Emu.centerOf(R7.nodes[1])); frameStep()
 check(send:GetAttribute("msg") == "CAP: bring the flag to one of our bases", "empty sector ignored")
 check(W.aim == 0, "empty sector not lit: " .. tostring(W.aim))
@@ -565,32 +565,44 @@ onlyTree(abTree, "AB")
 Emu.setBG(true)
 onlyTree(W.trees.WSG, "WSG")
 
-print("== 11e. The game's own map icons for the bases")
-local function coords(tex) return tex.texCoord and table.concat(tex.texCoord, ",") or "whole" end
-local function poiCoords(poi) return table.concat({ ns.PoiCoords(poi) }, ",") end
-for map, icons in pairs({ AB = { 26, 16, 31, 21, 36 }, DI = { 45, 150, 217, 31, 145 } }) do
+print("== 11e. The game's own icons")
+-- Every icon named in the trees has its file number, and no number is used
+-- by two sectors of the same ring.
+for map, tree in pairs(W.trees) do
+  for base, view in pairs(tree.views) do
+    local seen = {}
+    for i, node in pairs(view.nodes) do
+      if node.icon then
+        local id = ns.ICONS[node.icon]
+        check(type(id) == "number", map .. " " .. base .. ": no file for " .. node.icon)
+        check(not seen[id or ""], map .. " " .. base .. ": twice " .. node.icon)
+        seen[id or ""] = true
+      else
+        check(node.count, map .. " " .. base .. " " .. i .. ": no icon")
+      end
+    end
+  end
+end
+for map, icons in pairs({ AB = { "bs", "gm", "farm", "lm", "st" }, DI = { "mid", "tower", "ruins", "camp", "cove" } }) do
   wait(1.1)
   Emu.setBG(true, map == "AB" and 529 or 2997, ns.MAPS[map].name)
   open(); moveTo(R1.nodes[4])
-  for i, poi in ipairs(icons) do
-    local icon = R7.nodes[i].icon
-    check(icon:GetTexture() == "Interface\\Minimap\\POIIcons" and coords(icon) == poiCoords(poi), map .. " icon " .. i)
-    check(icon.color[1] == 1 and icon.color[2] == 1 and icon.color[3] == 1, "in its own colors")
+  for i, name in ipairs(icons) do
+    local node = R7.nodes[i]
+    check(node.icon:GetTexture() == ns.ICONS[name] and node.icon.mask, map .. " icon " .. i)
+    check((node.icon.color or { 1 })[1] == 1 and node.ring:IsShown(), "in its own colors, in its ring")
+    check(node.ring.color[2] == W.COLOR_RING_IDLE[2], "no side here")
   end
-  check(R7.center.icon:GetTexture() == ns.IconPath("def") and coords(R7.center.icon) == "whole", "add-on icon in the center")
+  check(R7.center.icon:GetTexture() == ns.ICONS.def, "action in the center")
   moveTo(R7.nodes[3])
-  check(coords(R4.center.icon) == poiCoords(icons[3]), "the base picked, in the center of the counts")
-  check(Emu.draw():find("POIIcons", 1, true), "drawn by the emulation")
+  check(R4.center.icon:GetTexture() == ns.ICONS[icons[3]], "the base picked, in the center of the counts")
+  check(not R4.nodes[1].icon:IsShown() and not R4.nodes[1].ring:IsShown(), "numbers have no icon and no ring")
+  check(Emu.draw():find("\t" .. ns.ICONS[icons[3]] .. "\t", 1, true), "drawn by the emulation")
+  check(Emu.draw():find("\to\n"), "cut round")
   release()
 end
 wait(1.1)
 Emu.setBG(true)
-open(); moveTo(R1.nodes[4]); moveTo(R2.nodes[2])
-check(R4.center.icon:GetTexture() == ns.IconPath("roof") and coords(R4.center.icon) == "whole", "add-on icons whole again in WSG")
-release()
--- 14 icons a row, 18 px apart, in a 256x512 texture.
-local l, r, t, b = ns.PoiCoords(217)
-check(l * 256 == 127 and r * 256 == 143 and t * 512 == 271 and b * 512 == 287, "Ruins cell")
 
 print("== 11f. /cnc map: practice wheel outside battlegrounds")
 wait(1.1)
@@ -649,14 +661,14 @@ for path, msg in pairs(tree.msgs) do
 end
 print("  " .. total .. " messages")
 
-print("== 12b. Side of every call: icon colour, OUR / THEIR in the message")
+print("== 12b. Side of every call: ring colour, OUR / THEIR in the message")
 -- Dany saw a call with the wrong side (04/12/2026). Every path with a side
--- is played for real: the picked icon must have the side's colour, and the
+-- is played for real: the ring of the picked icon must have the side's colour, and the
 -- message must say that side, and never the other one. Their side is
 -- written E + place since v0.9.1 ("ERAMP"), our side "OUR RAMP".
 local ENAME = {}
 for _, place in ipairs(ns.PLACES) do ENAME[place.key] = place.ename end
-local SIDE_COLOR = { ours = W.COLOR_SIDE.ours, theirs = W.COLOR_SIDE.theirs, neutral = W.COLOR_SIDE.neutral }
+local SIDE_COLOR = { ours = W.COLOR_RING.ours, theirs = W.COLOR_RING.theirs, neutral = W.COLOR_RING_IDLE }
 local function stepsOf(path)
   local steps, base, ring = {}, "", 1
   for idx in path:gmatch("%d+") do
@@ -692,8 +704,8 @@ for _, path in ipairs(keys) do
       if tree.views[base].nodes[st[2]].side then placeNode = node end
       base = (base == "") and ("" .. st[2]) or (base .. "-" .. st[2])
     end
-    local c, want = placeNode.icon.color, SIDE_COLOR[info.side]
-    check(math.abs(c[1] - want[1]) < 0.01 and math.abs(c[3] - want[3]) < 0.01, path .. " icon colour")
+    local c, want = placeNode.ring.color, SIDE_COLOR[info.side]
+    check(math.abs(c[1] - want[1]) < 0.01 and math.abs(c[3] - want[3]) < 0.01, path .. " ring colour")
     check(W.preview.text.text == msg, path .. " preview: " .. tostring(W.preview.text.text))
     release()
     check(lastChat() == msg, path .. " sent: " .. tostring(lastChat()))

@@ -327,6 +327,7 @@ function Region:SetRotation(a) self.rotation = a end
 function Region:SetTexCoord(l, r, t, b)
   if l == 0 and r == 1 and t == 0 and b == 1 then self.texCoord = nil else self.texCoord = { l, r, t, b } end
 end
+function Region:AddMaskTexture(mask) self.mask = mask end
 function Region:SetSize(w, h) self.width, self.height = w, h end
 function Region:SetWidth(w) self.width = w end
 function Region:SetHeight(h) self.height = h end
@@ -756,8 +757,9 @@ function Emu.takeOutput()
 end
 
 -- What is on screen, back to front, one region per line:
---   T  texture  centerX centerY width height rotation r g b a [left right top bottom]
---      (the last four only for a part of a texture: SetTexCoord)
+--   T  texture  centerX centerY width height rotation r g b a [left right top bottom [o]]
+--      (the last ones only for a part of a texture, SetTexCoord, and for
+--      one cut round by a mask, "o")
 --   F  text     anchorX anchorY point size r g b a
 -- Screen units, origin bottom left (as in WoW).
 local function fmt(n) return string.format("%.2f", n) end
@@ -785,7 +787,8 @@ function Emu.draw()
           if r.kind == "Texture" and r.texture and w > 0 and h > 0 then
             local line = { "T", r.texture, fmt(l + w / 2), fmt(b + h / 2), fmt(w), fmt(h),
               fmt(r.rotation or 0), fmt(c[1]), fmt(c[2]), fmt(c[3]), fmt(a) }
-            for i, v in ipairs(r.texCoord or {}) do line[11 + i] = string.format("%.6f", v) end
+            for i, v in ipairs(r.texCoord or (r.mask and { 0, 1, 0, 1 }) or {}) do line[11 + i] = string.format("%.6f", v) end
+            if r.mask then line[16] = "o" end
             out[#out + 1] = table.concat(line, "\t")
           elseif r.kind == "FontString" and r.text and r.text ~= "" then
             out[#out + 1] = table.concat({ "F", (tostring(r.text):gsub("[\t\n]", " ")), fmt(ax), fmt(ay),

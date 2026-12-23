@@ -35,13 +35,13 @@ local BUTTON_NAME = "CnCWheelButton"
 -- nothing (or the action alone for EFC and FC), on optional rings it means
 -- "send without this step".
 local RINGS = {
-  { n = 5, outer = 160, icon = 46, hit = 58 },                -- 1 actions (pentagon)
-  { n = 6, outer = 165, icon = 44, hit = 56, center = true }, -- 2 places
-  { n = 3, outer = 150, icon = 58, hit = 74, center = true }, -- 3 side: one big sector
+  { n = 5, outer = 160, icon = 50, hit = 58 },                -- 1 actions (pentagon)
+  { n = 6, outer = 165, icon = 48, hit = 56, center = true }, -- 2 places
+  { n = 3, outer = 150, icon = 62, hit = 74, center = true }, -- 3 side: one big sector
   { n = 6, outer = 150, icon = 40, hit = 52, center = true }, -- 4 counts
   { n = 6, outer = 150, icon = 40, hit = 52, center = true }, -- 5 counts after a side change
-  { n = 3, outer = 150, icon = 52, hit = 66, center = true }, -- 6 FC: DEF, TAKE, CAP (v0.9.1)
-  { n = 5, outer = 165, icon = 44, hit = 56, center = true }, -- 7 the 5 bases: Arathi Basin (v0.10), Darkspear Islands (v0.11)
+  { n = 3, outer = 150, icon = 56, hit = 66, center = true }, -- 6 FC: DEF, TAKE, CAP (v0.9.1)
+  { n = 5, outer = 165, icon = 48, hit = 56, center = true }, -- 7 the 5 bases: Arathi Basin (v0.10), Darkspear Islands (v0.11)
 }
 W.RINGS = RINGS
 local INNER_RATIO = 0.32 -- inner radius / outer radius, baked in the textures
@@ -63,16 +63,23 @@ local COLOR_AIM = { 0.20, 0.19, 0.18, 0.80 }
 local COLOR_PENDING = { 0.36, 0.35, 0.33, 0.75 }
 local COLOR_HOT = { 0.60, 0.59, 0.56, 0.50 }
 local COLOR_LABEL = { 0.93, 0.93, 0.93, 1 }
-local COLOR_WHITE = { 1, 1, 1, 1 }
--- Sides: blue = ours, red = theirs (never a word for the side).
-local COLOR_SIDE = {
-  ours = { 0.32, 0.63, 1.00, 1 },
-  theirs = { 0.90, 0.22, 0.20, 1 },
-  neutral = COLOR_WHITE,
-}
 local COLOR_CANCEL_IDLE = { 0.85, 0.12, 0.10, 0.30 }
 local COLOR_CANCEL_HOT = { 1.00, 0.16, 0.12, 0.95 }
-W.COLOR_SIDE = COLOR_SIDE
+-- Around each icon (v0.11: the icons keep their own colors, the ring and the
+-- label say the side: blue = ours, red = theirs, never a word for the side).
+local COLOR_RING = {
+  ours = { 0.25, 0.60, 1.00, 1 },
+  theirs = { 1.00, 0.20, 0.16, 1 },
+}
+local COLOR_RING_IDLE = { 0.70, 0.58, 0.40, 1 }
+local COLOR_SIDE_LABEL = {
+  ours = { 0.58, 0.80, 1.00, 1 },
+  theirs = { 1.00, 0.52, 0.46, 1 },
+}
+W.COLOR_RING, W.COLOR_RING_IDLE = COLOR_RING, COLOR_RING_IDLE
+local ICON_CROP = 0.09         -- cuts the square border baked in the game's icons
+local ICON_RING_RATIO = 1.22   -- ring texture / icon size, for icon_ring.tga
+local ICON_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
 ---------------------------------------------------------------------------
 -- Secure snippets (run in the restricted environment)
@@ -446,7 +453,16 @@ local function makeNode(parent, ringIndex, idx, spec)
 
   f.icon = f:CreateTexture(nil, "ARTWORK")
   f.icon:SetPoint("CENTER")
-  f.icon:SetSize(spec.icon, spec.icon)
+  -- Round, like the game's portraits. Without masks the icon stays square.
+  if f.CreateMaskTexture and f.icon.AddMaskTexture then
+    local mask = f:CreateMaskTexture()
+    mask:SetTexture(ICON_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetAllPoints(f.icon)
+    f.icon:AddMaskTexture(mask)
+  end
+  f.ring = f:CreateTexture(nil, "OVERLAY")
+  f.ring:SetPoint("CENTER")
+  f.ring:SetTexture(ns.MEDIA .. "icon_ring")
 
   f.label = makeText(f, 12)
   f.label:SetPoint("TOP", f, "BOTTOM", 0, 1)
@@ -819,26 +835,21 @@ end
 local function showNode(node, info, spec)
   node.big:SetText("")
   node.label:SetText("")
-  if not info then
-    node.icon:Hide()
-    return
-  end
-  if info.poi then
-    -- The game's own map icon, in its own colors.
-    node.icon:SetTexture(ns.POI_TEXTURE)
-    node.icon:SetTexCoord(ns.PoiCoords(info.poi))
+  setColor(node.label, info and COLOR_SIDE_LABEL[info.side] or COLOR_LABEL)
+  local art = info and info.icon and ns.ICONS[info.icon]
+  if art then
+    node.icon:SetTexture(art)
+    node.icon:SetTexCoord(ICON_CROP, 1 - ICON_CROP, ICON_CROP, 1 - ICON_CROP)
     node.icon:SetSize(spec.icon, spec.icon)
-    setColor(node.icon, COLOR_WHITE)
+    node.ring:SetSize(spec.icon * ICON_RING_RATIO, spec.icon * ICON_RING_RATIO)
+    setColor(node.ring, COLOR_RING[info.side] or COLOR_RING_IDLE)
     node.icon:Show()
-  elseif info.icon then
-    node.icon:SetTexture(ns.IconPath(info.icon))
-    node.icon:SetTexCoord(0, 1, 0, 1)
-    node.icon:SetSize(spec.icon, spec.icon)
-    setColor(node.icon, COLOR_SIDE[info.side] or COLOR_WHITE)
-    node.icon:Show()
+    node.ring:Show()
   else
     node.icon:Hide()
+    node.ring:Hide()
   end
+  if not info then return end
   if info.count then
     node.big:SetText(info.label)
     node.big:SetFont(STANDARD_TEXT_FONT, #info.label > 2 and 17 or 24, "")
@@ -866,7 +877,7 @@ function W:ShowView(r, base)
     showNode(node, info, spec)
   end
   if ring.center then
-    showNode(ring.center, view.center and { icon = view.center.icon, poi = view.center.poi, side = view.center.side } or nil, { icon = 36 })
+    showNode(ring.center, view.center and { icon = view.center.icon, side = view.center.side } or nil, { icon = 36 })
   end
 end
 
