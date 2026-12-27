@@ -1,0 +1,29 @@
+# Builds the zip players would download, and looks inside. It publishes nothing:
+# "-d" skips every upload, and the job may only read the repository.
+name: Package, without publishing
+
+on:
+  push:
+    branches: ["**"]
+    paths: ["CommandAndConquer/**", ".pkgmeta", "CHANGELOG.md", "tools/check_package.py", ".github/workflows/package.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Build the zip
+        uses: BigWigsMods/packager@v2
+        with:
+          args: -d
+
+      - name: Only the add-on is inside, and all of it
+        run: python3 tools/check_package.py .release/*.zip

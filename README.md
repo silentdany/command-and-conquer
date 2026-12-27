@@ -154,3 +154,7 @@ Ensuite :
 | 5. v0.9 : anneau rouge d'annulation, WARN, salle du drapeau pour EFC, touches par position | Fait, testé en jeu (07/12) |
 | 6. v0.10 : une roue par BG, Arathi Basin | Codé le 20/12 |
 | 7. v0.11 : icônes du jeu sur toute la roue, îles Darkspear | Codé le 23/12, à tester en jeu |
+
+## Licence
+
+GPL-3.0 (`LICENSE`). Les icônes viennent du jeu et appartiennent à Blizzard Entertainment. Ce projet n'a aucun lien avec Blizzard Entertainment, ni avec Electronic Arts et ses jeux Command & Conquer. Publication sur CurseForge : [docs/CURSEFORGE.md](docs/CURSEFORGE.md).

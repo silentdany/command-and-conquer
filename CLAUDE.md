@@ -11,6 +11,7 @@ World of Warcraft: Forever add-on: a radial call wheel for battlegrounds (hold a
 5. **Hidden values.** In battlegrounds the game hides chat texts and more from add-ons. The probe checks `P.CanUse` before using any value from an event or a unit.
 6. **Secure code.** Attributes of the wheel change only out of combat. Only the player's key release sends a call.
 7. `CommandAndConquer/*.lua` also runs on the website: anything new from the WoW API needs a guard, or an emulation in `tools/sim/wowemu.lua`.
+8. **Publishing**: `docs/CURSEFORGE.md`. A tag `v*` goes live: never push one without Dany's yes. Licence GPL-3.0; the notice about Electronic Arts stays (`CREDITS.md`, page of the project).
 
 ## When Dany sends a report
 

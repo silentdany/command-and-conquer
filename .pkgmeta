@@ -1,0 +1,18 @@
+# For the BigWigs packager.
+package-as: CommandAndConquer
+
+# Without it, the packager gives players every commit message.
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+move-folders:
+  CommandAndConquer/CommandAndConquer: CommandAndConquer
+
+ignore:
+  - docs
+  - probe
+  - tools
+  - CLAUDE.md
+  - README.md
+  - LICENSE

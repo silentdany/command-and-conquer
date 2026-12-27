@@ -425,7 +425,7 @@ SlashCmdList.COMMANDANDCONQUER = function(input)
     end
     local lines = CnCDB.report and CnCDB.report.lines or {}
     out("report: %d lines, this session: %s.", #lines, R:Summary())
-    out("saved at logout or /reload; CnC.cmd puts it on your desktop. /cnc report clear to empty it.")
+    out("saved on your computer at logout or /reload, sent nowhere. /cnc report clear to empty it.")
   elseif cmd == "map" then
     local key = arg:upper()
     if not ns.MAPS[key] then

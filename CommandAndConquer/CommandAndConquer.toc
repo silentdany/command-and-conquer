@@ -1,8 +1,13 @@
 ## Interface: 16001
 ## Title: Command & Conquer
 ## Notes: Call wheel for Warsong Gulch, Arathi Basin and Darkspear Islands: hold the key, flick, release.
+## Notes-frFR: Roue de calls pour le Goulet des Chanteguerres, le bassin d'Arathi et les îles des Sombrelances : tenir la touche, glisser, relâcher.
+## IconTexture: Interface\AddOns\CommandAndConquer\Media\Logo.tga
+## Category: PvP
+## Category-frFR: JcJ
 ## Author: silentdany
-## Version: 0.11.3
+## Version: 0.11.4
+## X-License: GPL-3.0
 ## SavedVariables: CnCDB
 
 Data.lua

@@ -1,0 +1,47 @@
+# A tag "v1.2.3" builds the zip and publishes it, on CurseForge and on GitHub.
+# How, and what the first one needs: docs/CURSEFORGE.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: The version, the changelog and the number of the project are there
+        run: python3 tools/check_release.py "$GITHUB_REF_NAME"
+
+      # Without its key, the packager skips CurseForge and says nothing.
+      - name: The key of CurseForge is there
+        run: test -n "$CF_API_KEY" || { echo "::error::The secret CF_API_KEY is missing."; exit 1; }
+
+      - name: Install Lua 5.1 (WoW's version)
+        run: sudo apt-get update && sudo apt-get install -y lua5.1
+
+      - name: Tests
+        run: lua5.1 tools/wheelsim.lua && lua5.1 tools/probesim.lua && lua5.1 tools/clientcheck.lua
+
+      - name: Build the zip, without publishing
+        uses: BigWigsMods/packager@v2
+        with:
+          args: -d
+
+      - name: Only the add-on is inside, and all of it
+        run: python3 tools/check_package.py .release/*.zip
+
+      - name: Publish
+        uses: BigWigsMods/packager@v2
+        env:
+          GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}

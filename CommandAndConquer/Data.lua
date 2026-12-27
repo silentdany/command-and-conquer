@@ -53,7 +53,7 @@
 
 local _, ns = ...
 
-ns.VERSION = "0.11.3"
+ns.VERSION = "0.11.4"
 
 -- Ring indices (see RINGS in Wheel.lua).
 ns.RING_ACTIONS = 1
